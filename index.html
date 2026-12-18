@@ -88,36 +88,54 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
 
 <div id="setup"><div class="card">
   <h3>Welcome ✨ Quick setup</h3>
-  <p class="hint" style="font-size:12px">Talk to Miko with your voice. Replies come from OpenRouter. Saved in this browser, so you only do this once.</p>
+  <p class="hint" style="font-size:12px">Talk to Miko with your voice. Replies come from OpenAI or OpenRouter. Saved in this browser, so you only do this once.</p>
   <p id="sWarn" class="hint" style="display:none;color:#ffb27a;font-size:12px">This page can't save settings here (Android content:// files block storage), so you'll be asked each time. To keep your key, paste it into the CONFIG block at the top of the file with a text editor.</p>
-  <label>Miko's outfit</label>
-  <select id="sOutfit"><option value="Miko.vrm">Miko</option><option value="Miko dress.vrm">Miko dress</option></select>
-  <label>OpenRouter API key (sk-or-...)</label>
-  <div class="row" style="flex-wrap:nowrap"><input id="sKey" type="password" placeholder="sk-or-..." autocomplete="off" style="margin:4px 0"><button id="sCopy" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
-  <label>OpenRouter model</label>
+
+  <label>AI Provider</label>
+  <select id="sProvider">
+    <option value="openrouter">OpenRouter (openrouter.ai)</option>
+    <option value="openai">OpenAI (api.openai.com)</option>
+  </select>
+
+  <label id="sKeyLabel">API key</label>
+  <div class="row" style="flex-wrap:nowrap"><input id="sKey" type="password" placeholder="sk-..." autocomplete="off" style="margin:4px 0"><button id="sCopy" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
+
+  <label>Model</label>
   <input id="sModel" type="text" value="openrouter/free">
+
   <label>ElevenLabs API key (optional, otherwise browser voice)</label>
   <div class="row" style="flex-wrap:nowrap"><input id="sElKey" type="password" placeholder="optional" autocomplete="off" style="margin:4px 0"><button id="sCopy2" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
-  <label>ElevenLabs voice ID (optional)</label>
-  <input id="sElVoice" type="text" value="21m00Tcm4TlvDq8ikWAM">
+
+  <label>ElevenLabs voice</label>
+  <div class="row" style="flex-wrap:nowrap">
+    <select id="sElVoice" style="flex:1"></select>
+    <button id="sRefreshVoices" class="small" type="button" title="Fetch your voices from ElevenLabs">↻</button>
+  </div>
+  <p class="hint" id="sVoiceHint">Enter an ElevenLabs key, then press ↻ to list your voices.</p>
+
   <div class="row" style="margin-top:12px"><button id="sSave">Save &amp; start talking 🎤</button><button id="sSkip">Skip</button></div>
 </div></div>
 
 <div id="panel">
  <div id="ph"><span>✨ Voice Companion</span><span id="chev">▾</span></div>
  <div id="pb">
-  <h4>AI Chatbot & Voice APIs <span id="cookieBadge" class="badge">Cookies Ready</span></h4>
+  <h4>AI Chatbot &amp; Voice APIs <span id="cookieBadge" class="badge">Cookies Ready</span></h4>
   <div class="row">
-    <input id="orKey" type="password" placeholder="OpenRouter API Key (sk-or-...)">
+    <select id="orProvider" title="AI provider">
+      <option value="openrouter">OpenRouter</option>
+      <option value="openai">OpenAI</option>
+    </select>
+    <input id="orKey" type="password" placeholder="API Key (sk-...)" style="flex:1">
   </div>
   <div class="row">
-    <input id="orModel" type="text" placeholder="OpenRouter Model (e.g. openrouter/free)" value="openrouter/free">
+    <input id="orModel" type="text" placeholder="Model (e.g. openrouter/free / gpt-4o-mini)" value="openrouter/free">
   </div>
   <div class="row">
     <input id="elKey" type="password" placeholder="ElevenLabs API Key (optional, uses TTS fallback)">
   </div>
   <div class="row">
-    <input id="elVoice" type="text" placeholder="ElevenLabs Voice ID" value="21m00Tcm4TlvDq8ikWAM" style="flex:1">
+    <select id="elVoice" style="flex:1" title="ElevenLabs voice"></select>
+    <button id="refreshVoices" class="small" title="Fetch your voices from ElevenLabs">↻</button>
     <select id="elModel" style="width:125px" title="ElevenLabs Model">
       <option value="eleven_flash_v2_5">Flash v2.5</option>
       <option value="eleven_v4_turbo">Eleven v4 Turbo</option>
@@ -125,7 +143,20 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
       <option value="eleven_multilingual_v2">Multilingual v2</option>
     </select>
   </div>
-  <label style="display:block;font-size:11px;color:#bbb;margin-top:6px">Pre-Prompt / Rules & Auto-Updated Memories:</label>
+  <p class="hint" id="voiceHint">Press ↻ after entering a key to list your voices.</p>
+
+  <h4>Presets</h4>
+  <div class="row">
+    <select id="presetSel" style="flex:1"><option value="">— No presets —</option></select>
+  </div>
+  <div class="row">
+    <button id="presetLoad" class="small">📥 Load</button>
+    <button id="presetSave" class="small">💾 Save as…</button>
+    <button id="presetDel" class="small">🗑 Delete</button>
+  </div>
+  <p class="hint">Presets store all keys, model, provider, ElevenLabs voice/model and the pre-prompt. Load one to switch everything at once.</p>
+
+  <label style="display:block;font-size:11px;color:#bbb;margin-top:6px">Pre-Prompt / Rules &amp; Auto-Updated Memories:</label>
   <textarea id="prePrompt" rows="6" placeholder="System instructions & rules..."></textarea>
   <div class="row">
     <button id="saveCfg" class="small">💾 Save to Cookies</button>
@@ -134,7 +165,7 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
   </div>
   <p class="hint">Keys and pre-prompt are stored in cookies. Whenever you share details about yourself in chat, the AI automatically rewrites the memory section inside the pre-prompt above.</p>
 
-  <h4>Model & Void</h4>
+  <h4>Model &amp; Void</h4>
   <div class="row">
    <label class="btn">Load .vrm<input id="vrmIn" type="file" accept=".vrm"></label>
    <select id="voidSel" title="Void color">
@@ -182,8 +213,11 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
 const App=window.App={};
 /* ===== CONFIG (edit here instead of a settings panel) ===== */
 const CONFIG={
+ provider:'openrouter',                    // 'openrouter' or 'openai'
  openRouterKey:'',                          // sk-or-...  (needed for AI chat replies)
  openRouterModel:'openrouter/free',
+ openAIKey:'',                              // sk-...     (used when provider is 'openai')
+ openAIModel:'gpt-4o-mini',
  elevenLabsKey:'',                          // optional; leave empty to use the browser voice
  elevenLabsVoiceId:'21m00Tcm4TlvDq8ikWAM',
  elevenLabsModel:'eleven_flash_v2_5'
@@ -238,29 +272,142 @@ Rules:
 [MEMORIES ABOUT THE USER]
 - No personal details learned yet.`;
 
+/* ---- Saved voice cache (so the dropdown works offline / before ↻) ---- */
+const VOICE_CACHE_KEY='vrm_el_voices';
+function loadVoiceCache(){
+  try{
+    const raw=getCookie(VOICE_CACHE_KEY);
+    if(!raw) return [];
+    const arr=JSON.parse(raw);
+    return Array.isArray(arr)?arr:[];
+  }catch(e){ return []; }
+}
+function saveVoiceCache(list){
+  try{ setCookie(VOICE_CACHE_KEY, JSON.stringify(list.slice(0,200))); }catch(e){}
+}
+function renderVoiceSelect(sel, list, currentId){
+  const saved=sel.value;
+  sel.innerHTML='';
+  if(!list||!list.length){
+    const o=document.createElement('option');
+    o.value=currentId||'21m00Tcm4TlvDq8ikWAM';
+    o.textContent='Default voice ('+(currentId||'21m00Tcm4TlvDq8ikWAM').slice(0,10)+'…)';
+    sel.append(o); sel.value=o.value; return;
+  }
+  // keep current id selectable even if not in the fetched list
+  const ids=new Set(list.map(v=>v.voice_id));
+  list.forEach(v=>{
+    const o=document.createElement('option');
+    o.value=v.voice_id;
+    const label=v.name+(v.category?' ('+v.category+')':'');
+    o.textContent=label;
+    sel.append(o);
+  });
+  if(currentId && !ids.has(currentId)){
+    const o=document.createElement('option');
+    o.value=currentId; o.textContent='Saved voice ('+currentId.slice(0,10)+'…)';
+    sel.prepend(o);
+  }
+  const want=(saved&&ids.has(saved))?saved:(currentId||list[0].voice_id);
+  if(want && [...sel.options].some(o=>o.value===want)) sel.value=want;
+}
+
+async function fetchElevenVoices(quiet=false){
+  const key=$('elKey').value.trim();
+  const hint=$('voiceHint');
+  if(!key){
+    if(!quiet&&hint) hint.textContent='Enter an ElevenLabs key first.';
+    return loadVoiceCache();
+  }
+  if(!quiet&&hint) hint.textContent='Fetching voices…';
+  try{
+    const res=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':key}});
+    if(!res.ok){
+      const t=await res.text();
+      if(!quiet&&hint) hint.textContent='Could not fetch voices ('+res.status+'). '+(t||'').slice(0,80);
+      return loadVoiceCache();
+    }
+    const data=await res.json();
+    const list=(data.voices||[]).map(v=>({voice_id:v.voice_id,name:v.name,category:v.category||''}));
+    saveVoiceCache(list);
+    const curId=$('elVoice').value||getCookie('vrm_el_voice')||'21m00Tcm4TlvDq8ikWAM';
+    renderVoiceSelect($('elVoice'), list, curId);
+    const sCur=$('sElVoice').value||$('elVoice').value;
+    renderVoiceSelect($('sElVoice'), list, sCur||curId);
+    if(!quiet&&hint) hint.textContent='Loaded '+list.length+' voice'+(list.length===1?'':'s')+' ✓';
+    // if the stored voice id is no longer in the list, persist the first valid one
+    if(list.length && !list.some(v=>v.voice_id===$('elVoice').value)){
+      $('elVoice').value=list[0].voice_id;
+      saveSettingsToCookies(true);
+    }
+    return list;
+  }catch(e){
+    console.error('voice fetch failed',e);
+    if(!quiet&&hint) hint.textContent='Voice fetch failed (network/CORS). Using saved list.';
+    return loadVoiceCache();
+  }
+}
+
 function loadSettingsFromCookies(){
+  const provider=getCookie('vrm_provider');
   const orKey=getCookie('vrm_or_key');
   const orModel=getCookie('vrm_or_model');
+  const oaKey=getCookie('vrm_oa_key');
+  const oaModel=getCookie('vrm_oa_model');
   const elKey=getCookie('vrm_el_key');
   const elVoice=getCookie('vrm_el_voice');
   const elModel=getCookie('vrm_el_model');
   const pre=getCookie('vrm_preprompt');
   const vMode=getCookie('vrm_void_mode');
 
+  if(provider==='openai'||provider==='openrouter') $('orProvider').value=provider;
   if(orKey) $('orKey').value=orKey;
   if(orModel) $('orModel').value=orModel;
+  if(oaKey) $('orKey').dataset.oaKey=oaKey;
+  if(oaModel) $('orKey').dataset.oaModel=oaModel;
   if(elKey) $('elKey').value=elKey;
   if(elVoice) $('elVoice').value=elVoice;
   if(elModel) $('elModel').value=elModel;
   $('prePrompt').value=pre||DEFAULT_PREPROMPT;
   if(vMode==='black' || vMode==='white') $('voidSel').value=vMode;
+
+  // apply provider-specific key + model into the shared visible inputs
+  applyProviderFields();
+  // fill voice dropdown from cache
+  const cache=loadVoiceCache();
+  const curVoice=getCookie('vrm_el_voice')||$('elVoice').value||'21m00Tcm4TlvDq8ikWAM';
+  renderVoiceSelect($('elVoice'), cache, curVoice);
+  renderVoiceSelect($('sElVoice'), cache, curVoice);
+}
+
+function applyProviderFields(){
+  const p=$('orProvider').value;
+  if(p==='openai'){
+    $('orKey').placeholder='OpenAI API Key (sk-...)';
+    $('orKey').value=$('orKey').dataset.oaKey||getCookie('vrm_oa_key')||'';
+    $('orModel').value=$('orKey').dataset.oaModel||getCookie('vrm_oa_model')||'gpt-4o-mini';
+    $('orModel').placeholder='Model (e.g. gpt-4o-mini)';
+  }else{
+    $('orKey').placeholder='OpenRouter API Key (sk-or-...)';
+    $('orKey').value=getCookie('vrm_or_key')||'';
+    $('orModel').value=getCookie('vrm_or_model')||'openrouter/free';
+    $('orModel').placeholder='Model (e.g. openrouter/free)';
+  }
 }
 
 function saveSettingsToCookies(quiet=false){
-  setCookie('vrm_or_key', $('orKey').value.trim());
-  setCookie('vrm_or_model', $('orModel').value.trim()||'openrouter/free');
+  const p=$('orProvider').value;
+  setCookie('vrm_provider', p);
+  if(p==='openai'){
+    const key=$('orKey').value.trim(), model=$('orModel').value.trim()||'gpt-4o-mini';
+    $('orKey').dataset.oaKey=key; $('orKey').dataset.oaModel=model;
+    setCookie('vrm_oa_key', key); setCookie('vrm_oa_model', model);
+  }else{
+    setCookie('vrm_or_key', $('orKey').value.trim());
+    setCookie('vrm_or_model', $('orModel').value.trim()||'openrouter/free');
+  }
   setCookie('vrm_el_key', $('elKey').value.trim());
-  setCookie('vrm_el_voice', $('elVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM');
+  setCookie('vrm_el_voice', $('elVoice').value||'21m00Tcm4TlvDq8ikWAM');
   setCookie('vrm_el_model', $('elModel').value);
   setCookie('vrm_preprompt', $('prePrompt').value);
   setCookie('vrm_void_mode', $('voidSel').value);
@@ -279,19 +426,121 @@ function applyVoidMode(){
 }
 
 loadSettingsFromCookies();
+if(CONFIG.provider) $('orProvider').value=CONFIG.provider;
 if(CONFIG.openRouterKey) $('orKey').value=CONFIG.openRouterKey;
 if(CONFIG.openRouterModel) $('orModel').value=CONFIG.openRouterModel;
+if(CONFIG.openAIKey) $('orKey').dataset.oaKey=CONFIG.openAIKey;
+if(CONFIG.openAIModel) $('orKey').dataset.oaModel=CONFIG.openAIModel;
 if(CONFIG.elevenLabsKey) $('elKey').value=CONFIG.elevenLabsKey;
 if(CONFIG.elevenLabsVoiceId) $('elVoice').value=CONFIG.elevenLabsVoiceId;
 if(CONFIG.elevenLabsModel) $('elModel').value=CONFIG.elevenLabsModel;
-$('voidSel').value='white';
+$('voidSel').value=getCookie('vrm_void_mode')||'white';
 $('auto').checked=false;
+applyProviderFields();
 applyVoidMode();
 $('voidSel').onchange=applyVoidMode;
 $('saveCfg').onclick=()=>saveSettingsToCookies(false);
 ['orKey','orModel','elKey','elVoice','elModel','prePrompt'].forEach(id=>{
   $(id).addEventListener('change',()=>saveSettingsToCookies(true));
 });
+$('orProvider').addEventListener('change',()=>{ applyProviderFields(); saveSettingsToCookies(true); });
+$('refreshVoices').onclick=()=>fetchElevenVoices(false);
+$('sRefreshVoices').onclick=async()=>{
+  $('elKey').value=$('sElKey').value.trim();
+  const list=await fetchElevenVoices(false);
+  const cur=$('elVoice').value||'21m00Tcm4TlvDq8ikWAM';
+  renderVoiceSelect($('sElVoice'), list, cur);
+  $('sVoiceHint').textContent=list&&list.length?('Loaded '+list.length+' voices ✓'):'Could not load voices.';
+};
+
+/* ---- Presets (named bundles of all keys/IDs/settings) ---- */
+const PRESET_STORE_KEY='vrm_presets_v1';
+function readPresets(){
+  try{
+    const raw=getCookie(PRESET_STORE_KEY);
+    if(!raw) return {};
+    const o=JSON.parse(raw);
+    return (o&&typeof o==='object')?o:{};
+  }catch(e){ return {}; }
+}
+function writePresets(o){
+  try{ setCookie(PRESET_STORE_KEY, JSON.stringify(o)); }catch(e){ console.error('preset save failed',e); }
+}
+function currentSettingsSnapshot(){
+  return {
+    provider:$('orProvider').value,
+    orKey:getCookie('vrm_or_key')||'',
+    orModel:getCookie('vrm_or_model')||'openrouter/free',
+    oaKey:$('orKey').dataset.oaKey||getCookie('vrm_oa_key')||'',
+    oaModel:$('orKey').dataset.oaModel||getCookie('vrm_oa_model')||'gpt-4o-mini',
+    elKey:$('elKey').value.trim(),
+    elVoice:$('elVoice').value||'21m00Tcm4TlvDq8ikWAM',
+    elModel:$('elModel').value||'eleven_flash_v2_5',
+    prePrompt:$('prePrompt').value,
+    voidMode:$('voidSel').value
+  };
+}
+function applySettingsSnapshot(s){
+  if(!s) return;
+  if(s.provider==='openai'||s.provider==='openrouter') $('orProvider').value=s.provider;
+  if(s.orKey!=null) setCookie('vrm_or_key', s.orKey);
+  if(s.orModel!=null) setCookie('vrm_or_model', s.orModel);
+  if(s.oaKey!=null){ $('orKey').dataset.oaKey=s.oaKey; setCookie('vrm_oa_key', s.oaKey); }
+  if(s.oaModel!=null){ $('orKey').dataset.oaModel=s.oaModel; setCookie('vrm_oa_model', s.oaModel); }
+  if(s.elKey!=null) $('elKey').value=s.elKey;
+  if(s.elVoice!=null) $('elVoice').value=s.elVoice;
+  if(s.elModel!=null) $('elModel').value=s.elModel;
+  if(s.prePrompt!=null) $('prePrompt').value=s.prePrompt;
+  if(s.voidMode==='black'||s.voidMode==='white') $('voidSel').value=s.voidMode;
+  applyProviderFields();
+  applyVoidMode();
+  const curVoice=$('elVoice').value||'21m00Tcm4TlvDq8ikWAM';
+  renderVoiceSelect($('elVoice'), loadVoiceCache(), curVoice);
+  saveSettingsToCookies(true);
+}
+function renderPresetSelect(){
+  const sel=$('presetSel');
+  const presets=readPresets();
+  const names=Object.keys(presets).sort((a,b)=>a.localeCompare(b));
+  const cur=sel.value;
+  sel.innerHTML='';
+  if(!names.length){
+    const o=document.createElement('option'); o.value=''; o.textContent='— No presets —'; sel.append(o); return;
+  }
+  names.forEach(n=>{
+    const o=document.createElement('option'); o.value=n; o.textContent=n; sel.append(o);
+  });
+  if(names.includes(cur)) sel.value=cur;
+}
+$('presetSave').onclick=()=>{
+  const name=prompt('Name this preset (e.g. "Work", "Anime voice", "GPT-4o"):');
+  if(!name) return;
+  const n=name.trim(); if(!n) return;
+  const presets=readPresets();
+  presets[n]=currentSettingsSnapshot();
+  writePresets(presets);
+  renderPresetSelect();
+  $('presetSel').value=n;
+  alert('Preset "'+n+'" saved ✓');
+};
+$('presetLoad').onclick=()=>{
+  const n=$('presetSel').value;
+  if(!n){ alert('No preset selected.'); return; }
+  const presets=readPresets();
+  if(!presets[n]){ alert('Preset not found.'); return; }
+  applySettingsSnapshot(presets[n]);
+  alert('Preset "'+n+'" loaded ✓');
+};
+$('presetDel').onclick=()=>{
+  const n=$('presetSel').value;
+  if(!n){ return; }
+  if(!confirm('Delete preset "'+n+'"?')) return;
+  const presets=readPresets();
+  delete presets[n];
+  writePresets(presets);
+  renderPresetSelect();
+};
+renderPresetSelect();
 
 /* ---- Audio & Lip-sync ---- */
 function initAudio(){
@@ -392,7 +641,6 @@ function band(a,b){ const bw=ac.sampleRate/an.fftSize; let s=0,n=0; for(let i=Ma
 App.readMouth=function(){
  const now=performance.now();
  const o={aa:0,ih:0,ou:0,ee:0,oh:0,vol:0};
- // browser voice (no audio to analyse): follow the text, vowel by vowel
  if(playing&&cur&&cur.tts){
   const pos=Math.floor(ttsBase+(now-ttsStart)/1000*15), ch=(ttsText[pos]||' ').toLowerCase();
   const wob=.8+.2*Math.sin(now*.02);
@@ -405,14 +653,13 @@ App.readMouth=function(){
    case 'y': o.ih=.3; break;
    case 'w': o.ou=.45; break;
    case 'f': case 'v': o.ih=.15; break;
-   case 'm': case 'b': case 'p': break;                       // lips closed
-   default: if(/[a-z0-9]/.test(ch)) o.aa=.1*wob;            // other consonants: slightly open; spaces and punctuation: closed
+   case 'm': case 'b': case 'p': break;
+   default: if(/[a-z0-9]/.test(ch)) o.aa=.1*wob;
   }
   o.vol=Math.max(o.aa,o.ih,o.ou,o.ee,o.oh);
   return o;
  }
  if(!playing||!an) return o;
- // real audio: estimate the vowel from where the energy sits in the spectrum
  an.getByteFrequencyData(fd);
  const lo=band(150,500),mid=band(500,1400),hi=band(1400,4500);
  let vol=clamp((lo*.5+mid*.8+hi*.4)*2.2); if(vol<.07) vol=0;
@@ -428,7 +675,7 @@ App.readMouth=function(){
 function status(){
  $('s2').textContent=playing?'Currently playing: '+cur.name:'Currently playing: —';
  let s;
- if(!tracks.length&&!$('orKey').value.trim()) s='Add .mp3 files or OpenRouter key to begin';
+ if(!tracks.length&&!$('orKey').value.trim()) s='Add .mp3 files or an API key to begin';
  else if(playing) s='Speaking…';
  else if($('auto').checked&&tracks.length) s='Next line in '+Math.max(0,Math.ceil((nextAt-performance.now())/1000))+'s';
  else s='Ready to chat';
@@ -449,6 +696,21 @@ function appendChatMsg(role, text){
 $('toggleLog').onclick=()=>$('chatLog').classList.toggle('on');
 $('clearChat').onclick=()=>{ chatHistory.length=0; $('chatLog').innerHTML=''; $('chatLog').classList.remove('on'); };
 
+/* ---- Provider-aware chat completions (OpenRouter or OpenAI) ---- */
+function chatConfig(){
+  const p=$('orProvider').value;
+  if(p==='openai'){
+    const key=$('orKey').value.trim();
+    const model=$('orModel').value.trim()||'gpt-4o-mini';
+    return {provider:'openai', url:'https://api.openai.com/v1/chat/completions', key, model,
+      headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'}};
+  }
+  const key=$('orKey').value.trim();
+  const model=$('orModel').value.trim()||'openrouter/free';
+  return {provider:'openrouter', url:'https://openrouter.ai/api/v1/chat/completions', key, model,
+    headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':location.href,'X-Title':'VRM Voice Companion'}};
+}
+
 async function elRequest(apiKey,voiceId,modelId,text){
   return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`,{
     method:'POST',
@@ -465,8 +727,6 @@ async function synthesizeElevenLabs(text){
   let res=await elRequest(apiKey,voiceId,modelId,text);
   if(!res.ok){
     const errTxt=await res.text();
-    // Free plans can't use "library" voices (like the old default Rachel) through the API.
-    // Find a voice the account is allowed to use, retry once, and remember it.
     if(res.status===402||/paid_plan|library voice|upgrade|payment/i.test(errTxt)){
       try{
         const lv=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':apiKey}});
@@ -479,6 +739,7 @@ async function synthesizeElevenLabs(text){
             const r2=await elRequest(apiKey,v.voice_id,modelId,text);
             if(r2.ok){
               $('elVoice').value=v.voice_id; saveSettingsToCookies(true);
+              renderVoiceSelect($('elVoice'), loadVoiceCache(), v.voice_id);
               return URL.createObjectURL(await r2.blob());
             }
           }
@@ -491,8 +752,8 @@ async function synthesizeElevenLabs(text){
 }
 
 async function rewriteMemoryPrePrompt(userText){
-  const orKey=$('orKey').value.trim();
-  const model=$('orModel').value.trim()||'openrouter/free';
+  const cfg=chatConfig();
+  const orKey=cfg.key;
   const currentPre=$('prePrompt').value;
   if(!orKey) return;
 
@@ -514,16 +775,11 @@ ${currentPre}
 NEW USER MESSAGE:
 "${userText}"`;
 
-    const res=await fetch('https://openrouter.ai/api/v1/chat/completions',{
+    const res=await fetch(cfg.url,{
       method:'POST',
-      headers:{
-        'Authorization':'Bearer '+orKey,
-        'Content-Type':'application/json',
-        'HTTP-Referer':location.href,
-        'X-Title':'VRM Voice Companion'
-      },
+      headers:cfg.headers,
       body:JSON.stringify({
-        model,
+        model:cfg.model,
         messages:[{role:'user',content:memPrompt}],
         temperature:0.2
       })
@@ -554,8 +810,8 @@ async function sendChat(){
 
   if(runCommand(text)){ input.value=''; appendChatMsg('user',text); return; }
 
-  const orKey=$('orKey').value.trim();
-  if(!orKey){
+  const cfg=chatConfig();
+  if(!cfg.key){
     openSetup();
     return;
   }
@@ -574,17 +830,11 @@ async function sendChat(){
     chatHistory.push({role:'user',content:text});
     if(chatHistory.length>16) chatHistory.splice(0,chatHistory.length-16);
 
-    const model=$('orModel').value.trim()||'openrouter/free';
-    const res=await fetch('https://openrouter.ai/api/v1/chat/completions',{
+    const res=await fetch(cfg.url,{
       method:'POST',
-      headers:{
-        'Authorization':'Bearer '+orKey,
-        'Content-Type':'application/json',
-        'HTTP-Referer':location.href,
-        'X-Title':'VRM Voice Companion'
-      },
+      headers:cfg.headers,
       body:JSON.stringify({
-        model,
+        model:cfg.model,
         messages:[
           {role:'system',content:systemPrompt+formatInstruction},
           ...chatHistory
@@ -594,7 +844,7 @@ async function sendChat(){
 
     if(!res.ok){
       const err=await res.text();
-      throw new Error('OpenRouter '+res.status+': '+err.slice(0,140));
+      throw new Error((cfg.provider==='openai'?'OpenAI ':'OpenRouter ')+res.status+': '+err.slice(0,140));
     }
 
     const data=await res.json();
@@ -623,7 +873,6 @@ async function sendChat(){
         audioUrl=await synthesizeElevenLabs(reply);
       }catch(elErr){
         console.error(elErr);
-        /* quietly fall back to the browser voice; details are in the console */
       }
     }
 
@@ -664,7 +913,7 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null, listening=false;
 function setMic(on){ listening=on; $('micBtn').classList.toggle('on',on); document.body.classList.toggle('call',on); $('micBtn').textContent=on?'📞 End call':'🎤'; }
 async function ensureMic(){
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return true;   // let speech recognition ask by itself
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return true;
  try{ const st=await navigator.mediaDevices.getUserMedia({audio:true}); st.getTracks().forEach(t=>t.stop()); return true; }
  catch(e){
   setMic(false);
@@ -681,10 +930,10 @@ function startListenNow(){
   for(let i=e.resultIndex;i<e.results.length;i++){
    if(!e.results[i].isFinal) continue;
    const tx=e.results[i][0].transcript.trim();
-   if(!tx||playing||performance.now()-speechEnd<900||busyChat) continue;   // ignore her own voice while (and just after) she talks
+   if(!tx||playing||performance.now()-speechEnd<900||busyChat) continue;
    appendChatMsg('user','🎤 '+tx);
    if(runCommand(tx)) continue;
-   if($('orKey').value.trim()){ $('chatIn').value=tx; sendChat(); } else openSetup();
+   if(chatConfig().key){ $('chatIn').value=tx; sendChat(); } else openSetup();
   }
  };
  rec.onerror=e=>{
@@ -700,9 +949,14 @@ let micTouched=false;
 $('micBtn').onclick=()=>{ micTouched=true; if(listening){ setMic(false); try{ rec.stop(); }catch(e){} } else startListen(); };
 
 function openSetup(){
-  $('sKey').value=$('orKey').value; $('sModel').value=$('orModel').value||'openrouter/free';
-  $('sElKey').value=$('elKey').value; $('sElVoice').value=$('elVoice').value||'21m00Tcm4TlvDq8ikWAM';
-  $('sOutfit').value=App.getModelName();
+  $('sProvider').value=$('orProvider').value;
+  $('sKey').value=$('orKey').value;
+  $('sModel').value=$('orModel').value||'openrouter/free';
+  $('sElKey').value=$('elKey').value;
+  // populate the setup voice dropdown from the same list as the panel
+  const cache=loadVoiceCache();
+  const cur=$('elVoice').value||'21m00Tcm4TlvDq8ikWAM';
+  renderVoiceSelect($('sElVoice'), cache, cur);
   $('sWarn').style.display=storageWorks()?'none':'block';
   $('setup').classList.add('on');
 }
@@ -728,22 +982,44 @@ const wireCopy=(btnId,inId)=>{ $(btnId).onclick=async()=>{
 }; };
 wireCopy('sCopy','sKey'); wireCopy('sCopy2','sElKey');
 $('sSkip').onclick=closeSetup;
+$('sProvider').onchange=()=>{
+  const p=$('sProvider').value;
+  if(p==='openai'){
+    $('sKey').placeholder='sk-... (OpenAI)';
+    $('sModel').placeholder='e.g. gpt-4o-mini';
+  }else{
+    $('sKey').placeholder='sk-or-... (OpenRouter)';
+    $('sModel').placeholder='e.g. openrouter/free';
+  }
+};
 $('sSave').onclick=()=>{
-  $('orKey').value=$('sKey').value.trim();
-  $('orModel').value=$('sModel').value.trim()||'openrouter/free';
+  // provider & key routing
+  $('orProvider').value=$('sProvider').value;
+  const p=$('sProvider').value;
+  if(p==='openai'){
+    $('orKey').dataset.oaKey=$('sKey').value.trim();
+    $('orKey').dataset.oaModel=$('sModel').value.trim()||'gpt-4o-mini';
+  }else{
+    $('orKey').value=$('sKey').value.trim();
+    $('orModel').value=$('sModel').value.trim()||'openrouter/free';
+  }
   $('elKey').value=$('sElKey').value.trim();
-  $('elVoice').value=$('sElVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM';
+  if($('sElVoice').value) $('elVoice').value=$('sElVoice').value;
+  applyProviderFields();
   saveSettingsToCookies(true);
   closeSetup();
-  if($('orKey').value&&!listening) startListen();      // this click counts as the gesture the mic needs
+  if(chatConfig().key&&!listening) startListen();
 };
-if(getCookie('miko_setup')!=='1'&&!$('orKey').value.trim()) openSetup();
+if(getCookie('miko_setup')!=='1'&&!chatConfig().key) openSetup();
 
-// ask for mic access as soon as the page opens (once a key is saved), and start listening
-if($('orKey').value.trim()) startListen();
-// some browsers only allow the mic after a click: use the first click anywhere as the fallback
+// fetch ElevenLabs voices on load if a key is already saved
+if($('elKey').value.trim()){
+  fetchElevenVoices(true);
+}
+
+if(chatConfig().key) startListen();
 document.addEventListener('click',e=>{
-  if(micTouched||listening||!$('orKey').value.trim()||e.target.closest('#micBtn,#setup,#cfgBtn')) return;
+  if(micTouched||listening||!chatConfig().key||e.target.closest('#micBtn,#setup,#cfgBtn')) return;
   startListen();
 },{once:false});
 
@@ -853,16 +1129,11 @@ let turnDiff = 0, prevSpeed = 0, accS = 0, headLead = 0;
 const emo = { happy: 0, relaxed: 0, surprised: 0 };
 const WALK = 1.05;
 
-/* ===== Walk-cycle helpers =====
-   The gait is a proper two-step cycle (phase 0..2PI = one full stride, left leg at `phase`,
-   right leg at `phase + PI`). Heel strike is at phase = PI/2, toe-off at 3PI/2.
-   All bone-axis signs are measured per model by calibrate() so VRM 0.x and 1.x both work. */
+/* ===== Walk-cycle helpers ===== */
 const TAU = Math.PI * 2;
-const STEP = 0.72;     // step length as a fraction of leg length
-const HIP_AMP = 0.36;  // hip swing (rad) -> matches STEP so feet don't skate
-const REST_Z = 1.3;    // arm-down angle
-// Foot angle (toes-up positive) through the stride, s = 0 at heel strike. Smooth periodic cubic Hermite spline
-// (continuous velocity at every key, so no stop-start "ticking").
+const STEP = 0.72;
+const HIP_AMP = 0.36;
+const REST_Z = 1.3;
 const FOOT_KF = [[0,.2],[.12,0],[.35,0],[.5,-.45],[.62,-.2],[.78,.12],[.92,.2]];
 function footAbs(s) {
   const n = FOOT_KF.length;
@@ -874,20 +1145,18 @@ function footAbs(s) {
   const h = p2[0] - p1[0], u = (s - p1[0]) / h, u2 = u * u, u3 = u2 * u;
   return (2*u3 - 3*u2 + 1) * p1[1] + (u3 - 2*u2 + u) * h * m1 + (-2*u3 + 3*u2) * p2[1] + (u3 - u2) * h * m2;
 }
-// returns forward-positive hip angle, knee flexion, ankle (toes-up positive) and toe bend for one leg
 function legPose(phi, g) {
   const hip = g * (0.05 + HIP_AMP * (Math.sin(phi) + 0.08 * Math.sin(2 * phi)));
   let s = ((phi - Math.PI / 2) / TAU) % 1; if (s < 0) s += 1;
-  const swing = Math.pow(Math.max(0, Math.cos(phi + 0.35)), 1.2);          // knee folds to clear the ground
+  const swing = Math.pow(Math.max(0, Math.cos(phi + 0.35)), 1.2);
   const lb = s < 0.3 ? Math.sin(Math.PI * s / 0.3) : 0;
-  const load = lb * lb;                                                      // small knee give after heel strike
+  const load = lb * lb;
   const knee = 0.03 + g * (0.92 * swing + 0.2 * load);
   const fa = g * footAbs(s);
-  const foot = fa - hip + knee;                                             // keep the sole level, roll heel->toe
-  const toe = -Math.min(0, fa) * 0.9;                                        // toes bend as the heel lifts
+  const foot = fa - hip + knee;
+  const toe = -Math.min(0, fa) * 0.9;
   return { hip, knee, foot, toe };
 }
-// low-pass a bone rotation toward a target (removes frame-to-frame jitter)
 function sr(n, x, y, z, k) { if (!n) return; const r = n.rotation; r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.z += (z - r.z) * k; }
 
 const G = {
@@ -906,7 +1175,6 @@ const BONES = ['hips','spine','chest','upperChest','neck','head',
   'leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand',
   'leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg','leftFoot','rightFoot','leftToes','rightToes'];
 
-// Measures, in world space, which rotation sign/axis moves each limb forward/back for THIS model.
 function calibrate(v) {
   G.ok = false; B = {};
   const hum = v.humanoid;
@@ -921,7 +1189,6 @@ function calibrate(v) {
     const W = o => o.getWorldPosition(new THREE.Vector3());
     upd();
 
-    // facing direction from the hip line (left x up = forward)
     const lat = W(B.leftUpperLeg).sub(W(B.rightUpperLeg)); lat.y = 0;
     const F = new THREE.Vector3().crossVectors(lat, new THREE.Vector3(0, 1, 0)).normalize();
     const pq = B.hips.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -930,7 +1197,6 @@ function calibrate(v) {
 
     const dotF = (a, b) => W(a).sub(W(b)).dot(F);
 
-    // fingers: find the curl direction (toward the palm) for each hand while still in the rest pose
     FB = {};
     for (const side of ['left', 'right']) {
       for (const f of FING) for (const j of FJ) FB[side + f + j] = hum.getNormalizedBoneNode(side + f + j) || null;
@@ -962,7 +1228,6 @@ function calibrate(v) {
       }
     }
 
-    // legs: which sign of rotation.x swings the foot forward / bends the knee backward
     let d0 = dotF(B.leftFoot, B.leftUpperLeg);
     B.leftUpperLeg.rotation.x = 0.3; upd();
     G.legFwd = (dotF(B.leftFoot, B.leftUpperLeg) - d0) > 0 ? 1 : -1;
@@ -972,7 +1237,6 @@ function calibrate(v) {
     G.kneeBend = (dotF(B.leftFoot, B.leftLowerLeg) - d0) < 0 ? 1 : -1;
     B.leftLowerLeg.rotation.x = 0; upd();
 
-    // arms: lower them, find swing direction, find an elbow axis that bends the hand forward
     for (const side of ['L', 'R']) {
       const nm = side === 'L' ? 'left' : 'right';
       const up = B[nm + 'UpperArm'], lo = B[nm + 'LowerArm'], hd = B[nm + 'Hand'];
@@ -992,7 +1256,6 @@ function calibrate(v) {
         lo.rotation[ax] = 0; upd();
         if (Math.abs(dl) > Math.abs(best)) { best = dl; S.ea = ax; S.es = dl > 0 ? 1 : -1; }
       }
-      // which forearm axis raises the hand (used for waving), measured in the T-pose
       up.rotation.set(0, 0, 0); lo.rotation.set(0, 0, 0); upd();
       let wb = 0;
       for (const ax of ['y', 'z']) {
@@ -1189,10 +1452,7 @@ App.recentStore = async function (file) {
   } catch (e) { console.error('Could not save model', e); }
   renderRecent();
 };
-/* ---- Auto-load Miko / Miko dress (works hosted and from file://) ----
-   1) try the .vrm next to this page (works when hosted)
-   2) else use the copy saved in this browser from the last time
-   3) else ask once for the file, then remember it so it loads by itself every time */
+/* ---- Auto-load Miko / Miko dress ---- */
 (() => {
   const load = async f => { await App.loadVRM(f); };
   const askOnce = canon => {
@@ -1236,7 +1496,6 @@ App.recentStore = async function (file) {
 
 /* ---- Controls & Floor Click ---- */
 const keys = {};
-
 addEventListener('keyup', e => { keys[e.code] = false; });
 
 function setTarget(x, z) {
@@ -1270,14 +1529,11 @@ function setExpr(exp, name, val) {
 
 let speakEnv = 0, thinkAmt = 0, listenAmt = 0, mouthL = 0;
 const mv = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
-// micro expressions: tiny, brief face twitches like a real person has
 const MICRO_POOL = [['happy', 0.12, 1.4], ['happy', 0.08, 1.0], ['relaxed', 0.15, 1.8], ['surprised', 0.05, 0.5], ['bl', 0.18, 0.3], ['br', 0.18, 0.3], ['sad', 0.06, 1.4]];
 const mic = {}, microEvs = [];
 let microNext = 3, prevPlaying = false, prevListenOn = false;
-// talking performance: gesture sets, head wandering, emphasis nods
-const GESTURES = ['none'];                       // arms stay calm while she talks
+const GESTURES = ['none'];
 let gestName = 'beat', gestNext = 0, gestW = 0, talkTilt = 0, talkTiltG = 0, talkYaw = 0, talkYawG = 0, talkHeadNext = 0, nodE = 0, nodCool = 0, prevMouthHi = false;
-// NPC-style idle behaviours: every so often she does something on her own while nobody is talking
 const IDLE_DUR = { look: 5, stretch: 3.8, wave: 3.4, sigh: 3.2, sway: 4.2 };
 const IDLE_POOL = ['look', 'look', 'stretch', 'wave', 'sigh', 'sway'];
 let idleAct = null, idleActName = 'look', idleNext = 5, idleT = 0, actW = 0;
@@ -1291,16 +1547,14 @@ function animate() {
   updateViewportBounds();
 
   const { cur, playing, listening, busy } = App.get ? App.get() : { cur: null, playing: false, listening: false, busy: false };
-  // smooth "mood" levels that the animation blends between
   speakEnv  += ((playing ? 1 : 0) - speakEnv) * Math.min(1, dt * 5);
   thinkAmt  += ((busy && !playing ? 1 : 0) - thinkAmt) * Math.min(1, dt * 3);
   listenAmt += ((listening && !playing && !busy ? 1 : 0) - listenAmt) * Math.min(1, dt * 3);
 
-  // idle behaviour scheduler
   const calm = !playing && !busy && !listening && speed < 0.05 && !hasTarget;
   if (idleAct) {
     idleAct.t += dt;
-    if (!calm && idleAct.t < idleAct.dur - 0.6) idleAct.t = idleAct.dur - 0.6;   // someone needs her: ease out
+    if (!calm && idleAct.t < idleAct.dur - 0.6) idleAct.t = idleAct.dur - 0.6;
     if (idleAct.t >= idleAct.dur) idleAct = null;
   } else if (calm) {
     idleNext -= dt;
@@ -1314,15 +1568,14 @@ function animate() {
   const wGoal = idleAct ? Math.max(0, Math.min(1, idleAct.t / 0.7, (idleAct.dur - idleAct.t) / 0.7)) : 0;
   actW += (wGoal - actW) * Math.min(1, dt * 8);
   const aw = actW, an = idleActName;
-  const deep = an === 'sigh' ? aw * Math.sin(Math.PI * Math.min(1, idleT / IDLE_DUR.sigh)) : 0;   // one big breath
+  const deep = an === 'sigh' ? aw * Math.sin(Math.PI * Math.min(1, idleT / IDLE_DUR.sigh)) : 0;
   const A = { fwdL: 0, fwdR: 0, zL: 0, zR: 0, flexL: 0, flexR: 0, back: deep * 0.05, headUp: 0, tilt: 0, shr: deep * 0.08, sway: 0 };
-  // talking performance
   gestW += ((playing ? 1 : 0) - gestW) * Math.min(1, dt * 4);
   if (playing) {
     gestNext -= dt;
     if (gestNext <= 0) {
       gestName = GESTURES[(Math.random() * GESTURES.length) | 0];
-      gestNext = 2.2 + Math.random() * 2.4; gestW *= 0.35;           // dip, then blend into the next gesture
+      gestNext = 2.2 + Math.random() * 2.4; gestW *= 0.35;
     }
     talkHeadNext -= dt;
     if (talkHeadNext <= 0) {
@@ -1333,40 +1586,39 @@ function animate() {
   talkTilt += (talkTiltG - talkTilt) * Math.min(1, dt * 3);
   talkYaw += (talkYawG - talkYaw) * Math.min(1, dt * 3);
   nodCool -= dt;
-  const mHi = mouthL > 0.5;                                          // emphasis nod each time her voice swells
+  const mHi = mouthL > 0.5;
   if (mHi && !prevMouthHi && nodCool <= 0 && playing) { nodE = 1; nodCool = 0.45; }
   prevMouthHi = mHi;
   nodE *= Math.exp(-dt * 7);
   const gw = gestW * (1 - Math.min(1, gait * 2)), tB = performance.now() * 0.0028 * 3.0, gb = 0.5 + 0.5 * Math.sin(tB);
   const A0 = {};
   if (gw > 0.01) {
-    if (gestName === 'explain') {                // both hands open in front, moving with the words
+    if (gestName === 'explain') {
       A0.fl = 0.45 * gw; A0.fr = 0.45 * gw; A0.zl = 0.4 * gw; A0.zr = 0.4 * gw;
       A0.el = (0.8 + 0.25 * gb) * gw; A0.er = (0.8 + 0.25 * (1 - gb)) * gw;
-    } else if (gestName === 'point') {           // one hand out to make a point
+    } else if (gestName === 'point') {
       A0.fr = (0.9 + 0.12 * gb) * gw; A0.zr = 0.5 * gw; A0.er = (0.5 + 0.2 * gb) * gw;
       A0.fl = 0.12 * gw; A0.el = 0.3 * gw;
-    } else if (gestName === 'chest') {           // hand to chest: "me?", "I really mean it"
+    } else if (gestName === 'chest') {
       A0.fr = 0.5 * gw; A0.zr = 0.15 * gw; A0.er = (1.7 + 0.1 * gb) * gw;
-    } else if (gestName === 'excited') {         // both hands up and bouncy
+    } else if (gestName === 'excited') {
       A0.fl = 0.3 * gw; A0.fr = 0.3 * gw; A0.zl = 0.45 * gw; A0.zr = 0.45 * gw;
       A0.el = (1.1 + 0.3 * gb) * gw; A0.er = (1.1 + 0.3 * (1 - gb)) * gw;
     }
   }
   A.fwdL += A0.fl || 0; A.fwdR += A0.fr || 0; A.zL += A0.zl || 0; A.zR += A0.zr || 0; A.flexL += A0.el || 0; A.flexR += A0.er || 0;
-  if (an === 'stretch') {                       // both arms overhead, lean back
+  if (an === 'stretch') {
     A.fwdL = A.fwdR = 2.4 * aw; A.zL = A.zR = 1.0 * aw;
     A.flexL = A.flexR = -0.2 * aw; A.back = 0.12 * aw; A.headUp = 0.1 * aw; A.shr = 0.05 * aw;
-  } else if (an === 'wave') {                   // friendly wave with the right hand
+  } else if (an === 'wave') {
     A.fwdR = 0.7 * aw; A.zR = 0.7 * aw;
     A.flexR = aw * (1.2 + 0.35 * Math.sin(idleT * 9)); A.tilt = 0.1 * aw;
-  } else if (an === 'sway') {                   // rock gently from foot to foot
+  } else if (an === 'sway') {
     A.sway = Math.sin(idleT * 1.6) * aw * 1.3; A.tilt = 0.04 * Math.sin(idleT * 1.6) * aw;
   } else if (an === 'sigh') {
     A.headUp = deep * 0.04;
   }
 
-  // Movement (WASD / Arrows / Click target / Wander)
   want.set(0, 0, 0);
   let tDist = Infinity;
   if (!playing && !act) {
@@ -1414,22 +1666,22 @@ function animate() {
     let diff = desiredYaw - yaw;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const maxTurn = 7 * dt;                                  // rad/s cap: no snapping around
+    const maxTurn = 7 * dt;
     yaw += Math.max(-maxTurn, Math.min(maxTurn, diff * Math.min(1, dt * 8)));
     yawT = diff * 10;
     turnDiff = diff;
-    turnF = Math.max(0, 1 - Math.abs(diff) / 2.0);   // sharp turns: pivot first, then walk
+    turnF = Math.max(0, 1 - Math.abs(diff) / 2.0);
   }
   yawRate += (yawT - yawRate) * Math.min(1, dt * 8);
   if (moving) faceCam = false;
-  else if (faceCam && !hasTarget && !act && speed < 0.15) {   // arrived after a command: turn to face you
+  else if (faceCam && !hasTarget && !act && speed < 0.15) {
     let d = -yaw;
     while (d > Math.PI) d -= Math.PI * 2;
     while (d < -Math.PI) d += Math.PI * 2;
     yaw += d * Math.min(1, dt * 5);
   }
   let targetSpeed = moving ? WALK * turnF : 0;
-  if (moving && hasTarget) targetSpeed = Math.min(targetSpeed, 0.3 + tDist * 2.2);   // ease in to the target
+  if (moving && hasTarget) targetSpeed = Math.min(targetSpeed, 0.3 + tDist * 2.2);
   speed += (targetSpeed - speed) * Math.min(1, dt * 9);
   if (targetSpeed === 0 && speed < 0.003) speed = 0;
 
@@ -1441,12 +1693,9 @@ function animate() {
     pos.z = nextZ;
   }
 
-  // gait amplitude follows speed; phase advances with distance travelled so feet stay planted
-  // turning on the spot: take small pivot steps instead of sliding around
   const pivoting = moving && speed < 0.35 && Math.abs(turnDiff) > 0.4;
   const gaitGoal = Math.max(Math.min(1, speed / WALK), pivoting ? 0.32 : 0);
   gait += (gaitGoal - gait) * Math.min(1, dt * 9);
-  // shorter steps (and slower cadence) at low speed so the feet stay put on the floor
   const stepLen = STEP * (0.25 + 0.75 * Math.min(1, gait));
   phase = (phase + (speed * dt / (2 * stepLen * G.legLen) + (pivoting ? dt * 0.9 : 0)) * TAU) % TAU;
   accS += (((speed - prevSpeed) / Math.max(dt, 1e-3)) - accS) * Math.min(1, dt * 6);
@@ -1460,7 +1709,6 @@ function animate() {
   if (vrm) {
     vrm.scene.rotation.y = baseYaw + yaw;
 
-    // Blinking
     let blinkVal = 0;
     if (blinkPh < 0) {
       blinkIn -= dt;
@@ -1471,11 +1719,10 @@ function animate() {
       else blinkVal = Math.sin(blinkPh * Math.PI);
     }
 
-    // ---- micro expressions ----
     mic.happy = mic.relaxed = mic.surprised = mic.sad = mic.bl = mic.br = 0;
     microNext -= dt;
     if (microNext <= 0 && microEvs.length < 6) {
-      if (playing) {                                   // eyebrow beats and little smiles while talking
+      if (playing) {
         microNext = 0.6 + Math.random() * 1.0;
         microEvs.push(Math.random() < 0.65 ? { k: 'surprised', amp: 0.03 + Math.random() * 0.03, dur: 0.45, t: 0 } : { k: 'happy', amp: 0.08, dur: 0.8, t: 0 });
       } else {
@@ -1484,9 +1731,9 @@ function animate() {
         microEvs.push({ k: P[0], amp: P[1], dur: P[2], t: 0 });
       }
     }
-    if (listening && !prevListenOn) microEvs.push({ k: 'surprised', amp: 0.07, dur: 0.55, t: 0 });   // perks up when you start talking
+    if (listening && !prevListenOn) microEvs.push({ k: 'surprised', amp: 0.07, dur: 0.55, t: 0 });
     prevListenOn = listening;
-    if (playing !== prevPlaying) { if (blinkPh < 0) blinkPh = 0; prevPlaying = playing; }               // blink when she starts / stops talking
+    if (playing !== prevPlaying) { if (blinkPh < 0) blinkPh = 0; prevPlaying = playing; }
     for (let i = microEvs.length - 1; i >= 0; i--) {
       const e = microEvs[i]; e.t += dt;
       const x = e.t / e.dur;
@@ -1494,7 +1741,6 @@ function animate() {
       mic[e.k] = Math.max(mic[e.k] || 0, e.amp * Math.pow(Math.sin(Math.PI * x), 2));
     }
 
-    // Expressions & Lip-sync
     const exp = vrm.expressionManager;
     const activeExpr = playing && cur ? cur.expr : ((act || (an === 'wave' && aw > 0.05)) ? 'happy' : 'neutral');
     const activeAmt = playing && cur ? Math.min(0.35, cur.amt ?? 0.7) : ((act || (an === 'wave' && aw > 0.05)) ? 0.8 : 0);
@@ -1511,19 +1757,18 @@ function animate() {
     setExpr(exp, 'blinkRight', mic.br);
 
     const m = App.readMouth ? App.readMouth() : {};
-    for (const k of ['aa', 'ih', 'ou', 'ee', 'oh']) {              // snap open fast, relax a bit slower: reads as real speech
+    for (const k of ['aa', 'ih', 'ou', 'ee', 'oh']) {
       const goal = m[k] || 0;
       mv[k] += (goal - mv[k]) * (1 - Math.exp(-dt * (goal > mv[k] ? 40 : 18)));
       setExpr(exp, k, mv[k] * 0.72);
     }
     mouthL += (Math.max(mv.aa, mv.ih, mv.ou, mv.ee, mv.oh) - mouthL) * Math.min(1, dt * 12);
 
-    // eyes: look at you, with small natural glances (look away up/aside while she is thinking)
     if (vrm.lookAt) {
       gazeNext -= dt;
       if (gazeNext <= 0) {
         gazeNext = 0.7 + Math.random() * 2.3;
-        if (blinkPh < 0 && Math.random() < 0.35) blinkPh = 0;           // people often blink as they shift their gaze
+        if (blinkPh < 0 && Math.random() < 0.35) blinkPh = 0;
         const away = thinkAmt > 0.5;
         gazeOff.set((Math.random() - 0.5) * (away ? 1.0 : (playing ? 0.1 : 0.22)), (Math.random() - 0.5) * 0.18 + (away ? 0.4 : 0), 0);
       }
@@ -1533,33 +1778,32 @@ function animate() {
       vrm.lookAt.target = gazeT;
     }
 
-    // ---- Procedural walk cycle (axes calibrated per model) ----
     const t = performance.now() * 0.0028;
     const g = gait;
-    const kL = 1 - Math.exp(-dt * 34), kT = 1 - Math.exp(-dt * 14);   // limb / torso smoothing
+    const kL = 1 - Math.exp(-dt * 34), kT = 1 - Math.exp(-dt * 14);
     const sinP = Math.sin(phase), cosP = Math.cos(phase);
-    const nodS = -G.legFwd;                       // rotation sign that tips the head/torso forward
-    const lean = 0.055 * g + Math.max(-0.04, Math.min(0.07, accS * 0.022));   // lean in when starting, rock back when stopping
-    const br = Math.sin(performance.now() * 0.0017) * (1 - g * 0.5);     // slow breathing
-    const ws = Math.sin(t * 0.22) * (1 - g) + A.sway;      // slow idle weight shift from foot to foot
-    const bank = -G.ls * Math.max(-0.09, Math.min(0.09, yawRate * 0.025)) * g;   // lean into turns
+    const nodS = -G.legFwd;
+    const lean = 0.055 * g + Math.max(-0.04, Math.min(0.07, accS * 0.022));
+    const br = Math.sin(performance.now() * 0.0017) * (1 - g * 0.5);
+    const ws = Math.sin(t * 0.22) * (1 - g) + A.sway;
+    const bank = -G.ls * Math.max(-0.09, Math.min(0.09, yawRate * 0.025)) * g;
 
     const hips = B.hips, spine = B.spine, chest = B.upperChest || B.chest, head = B.head;
     const hipsYaw = -G.ls * G.fz * 0.10 * sinP * g;
-    const hipsRoll = -G.ls * 0.045 * cosP * g - G.ls * 0.045 * ws;   // swing-side hip drops a little
+    const hipsRoll = -G.ls * 0.045 * cosP * g - G.ls * 0.045 * ws;
     const spineYaw = G.ls * G.fz * 0.07 * sinP * g;
     const chestYaw = G.ls * G.fz * 0.05 * sinP * g;
     const spineRoll = -hipsRoll * 0.7 + bank;
 
     if (G.ok) {
       if (hips) {
-        const hx = G.hipsRest.x + G.ls * G.legLen * (0.03 * -cosP * g + 0.025 * ws);   // weight shifts over the stance leg
+        const hx = G.hipsRest.x + G.ls * G.legLen * (0.03 * -cosP * g + 0.025 * ws);
         hips.position.set(hips.position.x + (hx - hips.position.x) * kT, G.hipsRest.y, G.hipsRest.z);
         sr(hips, nodS * 0.03 * g, hipsYaw, hipsRoll, kT);
       }
 
       const L = legPose(phase, g), R = legPose(phase + Math.PI, g);
-      const leg = (nm, P, relax) => {       // relax = unweighted leg softens its knee while standing
+      const leg = (nm, P, relax) => {
         sr(B[nm + 'UpperLeg'], G.legFwd * (P.hip + relax * 0.5), 0, 0, kL);
         sr(B[nm + 'LowerLeg'], G.kneeBend * (P.knee + relax), 0, 0, kL);
         sr(B[nm + 'Foot'], G.legFwd * (P.foot + relax * 0.5), 0, 0, kL);
@@ -1567,7 +1811,6 @@ function animate() {
       };
       leg('left', L, Math.max(0, -ws) * 0.07); leg('right', R, Math.max(0, ws) * 0.07);
 
-      // arms counter-swing against the opposite leg, elbows fold as the hand comes forward
       const talk = 0;
       const arm = (side, fwdAng, fwdLag) => {
         const S = G.arm[side], nm = side === 'L' ? 'left' : 'right';
@@ -1575,7 +1818,7 @@ function animate() {
         if (!up) return;
         const ph = side === 'L' ? 0 : 2.1;
         const idle = Math.sin(t * 1.1 + ph * 0.6) * 0.04 * (1 - g);
-        const beat = Math.max(0, Math.sin(t * 1.7 + ph));                       // gesture beats while speaking
+        const beat = Math.max(0, Math.sin(t * 1.7 + ph));
         const gest = 0;
         const lift = 0;
         sr(up, S.fw * (fwdAng + idle + gest + (side === 'L' ? A.fwdL : A.fwdR)), 0, S.zs * (REST_Z - lift - (side === 'L' ? A.zL : A.zR) + g * 0.03 + Math.cos(t * 1.1) * 0.02 * (1 - g) + br * 0.012), kL);
@@ -1588,7 +1831,7 @@ function animate() {
       arm('L', g * -0.4 * sinP, -Math.sin(phase - 0.5));
       arm('R', g *  0.4 * sinP,  Math.sin(phase - 0.5));
 
-      for (const side of ['L', 'R']) {                       // shoulders rise a touch as she breathes in
+      for (const side of ['L', 'R']) {
         const sh = vrm.humanoid && vrm.humanoid.getNormalizedBoneNode(side === 'L' ? 'leftShoulder' : 'rightShoulder');
         if (sh) sr(sh, 0, 0, -G.arm[side].zs * (br * 0.02 + 0.01 * speakEnv * mouthL + A.shr), kT);
       }
@@ -1596,7 +1839,6 @@ function animate() {
       if (chest && chest !== spine) sr(chest, br * 0.022 - nodS * A.back * 0.6, chestYaw - talkYaw * 0.2 * gestW, talkTilt * 0.2 * gestW, kT);
     }
 
-    // relaxed, softly curled hands (fingers graduated index -> pinky, thumb tucked in a little)
     if (G.fin) {
       const curl = [[0.30, 0.45, 0.28], [0.38, 0.55, 0.32], [0.45, 0.62, 0.35], [0.52, 0.68, 0.38]];
       for (const side of ['L', 'R']) {
@@ -1616,7 +1858,7 @@ function animate() {
 
     headLead += ((moving ? Math.max(-0.45, Math.min(0.45, turnDiff * 0.4)) : 0) - headLead) * Math.min(1, dt * 6);
     if (head) {
-      let headFollow = 0, headFollowP = 0;                 // head turns a little with the eyes (same convention as the eye bones)
+      let headFollow = 0, headFollowP = 0;
       if (vrm.lookAt && Number.isFinite(vrm.lookAt.yaw) && Number.isFinite(vrm.lookAt.pitch)) {
         headFollow = vrm.lookAt.yaw * Math.PI / 180 * 0.45;
         headFollowP = vrm.lookAt.pitch * Math.PI / 180 * 0.25;
@@ -1624,12 +1866,11 @@ function animate() {
       const gMode = playing && cur ? cur.gesture : 'none';
       const tiltZ = (gMode === 'tilt' ? Math.sin(t * 1.4) * 0.14 : Math.sin(t * 0.65) * 0.03) + listenAmt * 0.11 + thinkAmt * 0.07 + A.tilt + talkTilt * gestW;
       const nodAmt = gMode === 'nod' ? Math.abs(Math.sin(t * 2.6)) * 0.14 : (playing ? Math.sin(t * 3.2) * 0.04 + mouthL * 0.06 : 0);
-      const stabX = -nodS * lean * 0.8 + nodS * Math.abs(cosP) * 0.012 * g;      // keep gaze level, tiny step nod
-      const stabY = -(hipsYaw + spineYaw + chestYaw) * 0.85;                    // counter the torso twist
+      const stabX = -nodS * lean * 0.8 + nodS * Math.abs(cosP) * 0.012 * g;
+      const stabY = -(hipsYaw + spineYaw + chestYaw) * 0.85;
       sr(head, nodS * nodAmt + stabX - nodS * thinkAmt * 0.1 + nodS * listenAmt * 0.04 - nodS * A.headUp + headFollowP + nodS * nodE * 0.05, Math.sin(t * 0.8) * 0.08 + stabY + headLead + headFollow + talkYaw * gestW, tiltZ * rotSign - (spineRoll + hipsRoll) * 0.8, kT);
     }
 
-    // plant the stance foot on the floor: lift/lower the body so the lowest ankle stays at its rest height
     vrm.scene.position.set(pos.x, 0, pos.z);
     vrm.scene.rotation.y = baseYaw + yaw + actYaw;
     let groundGoal = 0;
@@ -1637,7 +1878,7 @@ function animate() {
       vrm.scene.updateMatrixWorld(true);
       const ly = B.leftFoot.getWorldPosition(tmpV).y;
       const ry = B.rightFoot.getWorldPosition(tmpV).y;
-      const lo = Math.min(ly, ry), kk = 60;          // smooth minimum: no snap when the lower foot changes
+      const lo = Math.min(ly, ry), kk = 60;
       const softMin = lo - Math.log(Math.exp(-kk * (ly - lo)) + Math.exp(-kk * (ry - lo))) / kk + Math.LN2 / kk;
       groundGoal = Math.max(-0.15, Math.min(0.15, G.ankleRest - softMin));
     }
