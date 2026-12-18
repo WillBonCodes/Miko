@@ -71,6 +71,24 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
 #setup label{display:block;font-size:11px;color:#bbb;margin-top:8px}
 #micBtn.on{background:rgba(255,80,120,.55);border-color:#ff9bb0;animation:mic 1.2s infinite}
 @keyframes mic{50%{box-shadow:0 0 0 5px rgba(255,100,140,.25)}}
+
+/* Chess */
+#chess{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 16px));display:none;flex-direction:column;gap:6px;background:rgba(18,14,34,.9);border:1px solid rgba(255,150,220,.4);border-radius:14px;padding:8px;backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.45);z-index:6;font-size:12px}
+#chess.on{display:flex}
+#chess.min #cBoard{display:none}
+#chess .row{margin:0;justify-content:space-between}
+#chess select,#chess button{padding:4px 8px;font-size:12px}
+#cBoard{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:6px;overflow:hidden;user-select:none;touch-action:manipulation}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;font-size:clamp(20px,7.6vw,31px);line-height:1;cursor:pointer;font-family:"Segoe UI Symbol","Noto Sans Symbols2",system-ui,sans-serif}
+.sq.l{background:#e8d9f5}.sq.d{background:#9c7bc4}
+.sq.last{box-shadow:inset 0 0 0 100px rgba(255,235,120,.45)}
+.sq.sel{box-shadow:inset 0 0 0 100px rgba(120,255,180,.55)}
+.sq.chk{box-shadow:inset 0 0 0 100px rgba(255,70,90,.6)}
+.sq.tg::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(40,20,70,.38)}
+.sq.tg.cap::after{width:86%;height:86%;background:none;border:3px solid rgba(40,20,70,.45)}
+.sq .w{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 2px #000}
+.sq .b{color:#1d1030;text-shadow:0 0 1px rgba(255,255,255,.5)}
+#cStatus{color:#ffd6f3;text-align:center;font-weight:600}
 </style>
 </head>
 <body>
@@ -81,9 +99,19 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
 <div id="chatBar">
   <button id="toggleLog" class="small" title="Toggle chat history">💬</button>
   <button id="cfgBtn" class="small" title="Settings">⚙</button>
+  <button id="chessBtn" class="small" title="Play chess with Miko">♟</button>
   <button id="micBtn" class="small" title="Call mode: talk with your voice (tap again to end)">🎤</button>
   <input id="chatIn" type="text" enterkeyhint="send" placeholder="Say something to Miko…" autocomplete="off">
   <button id="chatSend">Send</button>
+</div>
+
+<div id="chess">
+  <div class="row"><b>♟ Chess with Miko</b><span><button id="cMin" title="Hide / show board">▁</button> <button id="cClose" title="Close">✕</button></span></div>
+  <div id="cStatus"></div>
+  <div id="cBoard"></div>
+  <div class="row"><select id="cSide"><option value="w">You: White</option><option value="b">You: Black</option></select>
+  <select id="cLvl"><option value="1">Easy</option><option value="2" selected>Medium</option><option value="3">Hard</option></select>
+  <button id="cNew">New game</button></div>
 </div>
 
 <div id="setup"><div class="card">
@@ -104,6 +132,9 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
   <div class="row" style="flex-wrap:nowrap"><input id="sElKey" type="password" placeholder="optional" autocomplete="off" style="margin:4px 0"><button id="sCopy2" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
   <label>ElevenLabs voice ID (optional)</label>
   <input id="sElVoice" type="text" value="21m00Tcm4TlvDq8ikWAM">
+  <label>Floating Miko (picture-in-picture)</label>
+  <div class="row"><button id="pipBtn" type="button">📌 Pop out Miko</button></div>
+  <p class="hint" id="pipMsg">Pops her into a small always-on-top window that stays over your home screen and other apps. Tap it, then go home. Phones can't make this window see-through, so it uses your void color as the backdrop.</p>
   <div class="row" style="margin-top:12px"><button id="sSave">Save &amp; start talking 🎤</button><button id="sSkip">Skip</button></div>
 </div></div>
 
@@ -641,7 +672,7 @@ async function sendChat(){
   const memPromise=rewriteMemoryPrePrompt(text);
 
   try{
-    const systemPrompt=$('prePrompt').value.trim()||DEFAULT_PREPROMPT;
+    const systemPrompt=($('prePrompt').value.trim()||DEFAULT_PREPROMPT)+(App.chessCtx?App.chessCtx():'');
     const formatInstruction=`\n\nRespond ONLY with valid JSON in this exact format: {"reply":"your spoken response here","expr":"happy","gesture":"nod"} where expr is one of "neutral","happy","relaxed","surprised" and gesture is one of "none","nod","tilt".`;
 
     chatHistory.push({role:'user',content:text});
@@ -702,6 +733,7 @@ const CMDS=[
 ];
 function runCommand(raw){
  const txt=(raw||'').toLowerCase().replace(/[^a-z' ]+/g,' ').replace(/\s+/g,' ').trim();
+ if(App.chessOpen&&/\bchess\b/.test(txt)&&/\b(play|game|round|match|start|lets|let's|wanna|want|challenge|rematch)\b/.test(txt)&&!/\b(stop|quit|end|close|don't|dont|no)\b/.test(txt)){ App.chessOpen(); return true; }
  if(!txt||txt.split(' ').length>7||!App.act) return false;
  const c=CMDS.find(c=>c.re.test(txt));
  if(!c) return false;
@@ -818,6 +850,166 @@ EMBED.forEach(e=>addTrack(e.name,e.url));
 $('addLine').onclick=()=>{ addText({text:'Type your line here…',expr:'happy',amt:.7}); renderList(tracks.length-1); };
 renderList(); schedule();
 setInterval(()=>{ if($('auto').checked&&tracks.length&&!playing&&!busyChat&&performance.now()>=nextAt) speakRandom(); status(); },250);
+
+/* ===== CHESS ===== */
+const Ch=(()=>{
+ const U={K:'♚',Q:'♛',R:'♜',B:'♝',N:'♞',P:'♟'}, VAL={P:100,N:320,B:330,R:500,Q:900,K:0};
+ const KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]], KG=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]], BD=[[1,1],[1,-1],[-1,1],[-1,-1]], RD=[[1,0],[-1,0],[0,1],[0,-1]];
+ const ok=(r,c)=>r>=0&&r<8&&c>=0&&c<8;
+ const init=()=>{const b=Array(64).fill(null),k='RNBQKBNR';for(let c=0;c<8;c++){b[c]='b'+k[c];b[8+c]='bP';b[48+c]='wP';b[56+c]='w'+k[c];}return{b,turn:'w',cs:{wK:1,wQ:1,bK:1,bQ:1},ep:-1,half:0,full:1};};
+ function attacked(s,sq,by){
+  const r=sq>>3,c=sq&7,b=s.b,pr=by==='w'?r+1:r-1;
+  for(const dc of[-1,1])if(ok(pr,c+dc)&&b[pr*8+c+dc]===by+'P')return true;
+  for(const[a,d]of KN)if(ok(r+a,c+d)&&b[(r+a)*8+c+d]===by+'N')return true;
+  for(const[a,d]of KG)if(ok(r+a,c+d)&&b[(r+a)*8+c+d]===by+'K')return true;
+  for(const[ds,t]of[[BD,'B'],[RD,'R']])for(const[a,d]of ds){let y=r+a,x=c+d;while(ok(y,x)){const p=b[y*8+x];if(p){if(p[0]===by&&(p[1]===t||p[1]==='Q'))return true;break;}y+=a;x+=d;}}
+  return false;
+ }
+ const inCheck=(s,side)=>attacked(s,s.b.indexOf(side+'K'),side==='w'?'b':'w');
+ function pseudo(s){
+  const out=[],b=s.b,me=s.turn,en=me==='w'?'b':'w',dir=me==='w'?-1:1;
+  for(let i=0;i<64;i++){const p=b[i];if(!p||p[0]!==me)continue;const r=i>>3,c=i&7,t=p[1];
+   if(t==='P'){
+    const r1=r+dir,last=r1===(me==='w'?0:7);
+    if(ok(r1,c)&&!b[r1*8+c]){out.push({f:i,t:r1*8+c,pr:last});const st=me==='w'?6:1;if(r===st&&!b[(r+2*dir)*8+c])out.push({f:i,t:(r+2*dir)*8+c});}
+    for(const dc of[-1,1]){if(!ok(r1,c+dc))continue;const to=r1*8+c+dc;if(b[to]&&b[to][0]===en)out.push({f:i,t:to,pr:last});else if(to===s.ep)out.push({f:i,t:to,ep:1});}
+   }else if(t==='N'||t==='K'){
+    for(const[a,d]of(t==='N'?KN:KG)){if(!ok(r+a,c+d))continue;const to=(r+a)*8+c+d;if(!b[to]||b[to][0]===en)out.push({f:i,t:to});}
+    if(t==='K'&&attacked(s,i,en)===false){
+     const home=me==='w'?60:4;
+     if(i===home){
+      if(s.cs[me+'K']&&b[home+3]===me+'R'&&!b[home+1]&&!b[home+2]&&!attacked(s,home+1,en)&&!attacked(s,home+2,en))out.push({f:i,t:home+2,castle:1});
+      if(s.cs[me+'Q']&&b[home-4]===me+'R'&&!b[home-1]&&!b[home-2]&&!b[home-3]&&!attacked(s,home-1,en)&&!attacked(s,home-2,en))out.push({f:i,t:home-2,castle:1});
+     }
+    }
+   }else{
+    for(const[a,d]of(t==='B'?BD:t==='R'?RD:BD.concat(RD))){let y=r+a,x=c+d;while(ok(y,x)){const to=y*8+x;if(!b[to])out.push({f:i,t:to});else{if(b[to][0]===en)out.push({f:i,t:to});break;}y+=a;x+=d;}}
+   }
+  }
+  return out;
+ }
+ function make(s,m){
+  const b=s.b.slice(),me=s.turn,p=b[m.f],cs={...s.cs};let ep=-1;
+  const cap=b[m.t]||m.ep;
+  b[m.t]=m.pr?me+'Q':p;b[m.f]=null;
+  if(m.ep)b[m.t+(me==='w'?8:-8)]=null;
+  if(m.castle){if(m.t>m.f){b[m.f+1]=b[m.f+3];b[m.f+3]=null;}else{b[m.f-1]=b[m.f-4];b[m.f-4]=null;}}
+  if(p[1]==='K'){cs[me+'K']=0;cs[me+'Q']=0;}
+  for(const q of[m.f,m.t]){if(q===63)cs.wK=0;if(q===56)cs.wQ=0;if(q===7)cs.bK=0;if(q===0)cs.bQ=0;}
+  if(p[1]==='P'&&Math.abs(m.t-m.f)===16)ep=(m.f+m.t)/2;
+  return{b,turn:me==='w'?'b':'w',cs,ep,half:(p[1]==='P'||cap)?0:s.half+1,full:s.full+(me==='b'?1:0)};
+ }
+ const legal=s=>pseudo(s).filter(m=>!inCheck(make(s,m),s.turn));
+ function evalS(s){
+  let v=0;
+  for(let i=0;i<64;i++){const p=s.b[i];if(!p)continue;const r=i>>3,c=i&7,w=p[0]==='w',cen=3.5-Math.max(Math.abs(r-3.5),Math.abs(c-3.5));let x=VAL[p[1]];
+   if(p[1]==='N'||p[1]==='B')x+=cen*9;else if(p[1]==='P')x+=cen*3+(w?6-r:r-1)*6;else if(p[1]==='Q')x+=cen*2;else if(p[1]==='K')x-=cen*8;
+   v+=w?x:-x;}
+  return v;
+ }
+ const order=(s,ms)=>ms.map(m=>[m,(s.b[m.t]?10*VAL[s.b[m.t][1]]-VAL[s.b[m.f][1]]/10:0)+(m.pr?800:0)]).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+ function search(s,d,a,b,ply){
+  const ms=legal(s);
+  if(!ms.length)return inCheck(s,s.turn)?-100000+ply:0;
+  if(s.half>=100)return 0;
+  if(d===0)return(s.turn==='w'?1:-1)*evalS(s);
+  for(const m of order(s,ms)){const v=-search(make(s,m),d-1,-b,-a,ply+1);if(v>=b)return b;if(v>a)a=v;}
+  return a;
+ }
+ function best(s,d){
+  let bm=null,bv=-1e9;const noise=d===1?160:d===2?25:0;
+  for(const m of order(s,legal(s))){const v=-search(make(s,m),d-1,-1e9,1e9,1)+Math.random()*noise;if(v>bv){bv=v;bm=m;}}
+  return bm;
+ }
+ const insufficient=s=>{const ps=s.b.filter(p=>p&&p[1]!=='K');return ps.length===0||(ps.length===1&&/[NB]/.test(ps[0][1]));};
+ return{U,init,legal,make,inCheck,best,insufficient};
+})();
+
+(function(){
+ const panel=$('chess'),boardEl=$('cBoard'),stEl=$('cStatus');
+ let S=Ch.init(),human='w',sel=-1,targets=[],last=null,over=false,thinking=false,lastTxt='';
+ const nm=q=>'abcdefgh'[q&7]+(8-(q>>3));
+ const say=(t,force,expr)=>{ if(!force&&(App.get().playing||App.get().busy)) return; speakTrackObj({name:'Chess',url:null,tts:true,text:t,expr:expr||'happy',amt:.8,gesture:'nod',weight:0}); };
+ const pick=a=>a[(Math.random()*a.length)|0];
+ function render(){
+  boardEl.innerHTML='';const flip=human==='b',chk=Ch.inCheck(S,S.turn)?S.b.indexOf(S.turn+'K'):-1;
+  for(let i=0;i<64;i++){
+   const q=flip?63-i:i,p=S.b[q],d=document.createElement('div');
+   d.className='sq '+(((q>>3)+(q&7))%2?'d':'l')+(last&&(q===last[0]||q===last[1])?' last':'')+(q===sel?' sel':'')+(q===chk?' chk':'')+(targets.includes(q)?' tg'+(p?' cap':''):'');
+   d.dataset.sq=q;
+   if(p){const s=document.createElement('span');s.className=p[0];s.textContent=Ch.U[p[1]]+'\uFE0E';d.append(s);}
+   boardEl.append(d);
+  }
+ }
+ function status(t){ stEl.textContent=t; }
+ function finish(who){
+  const ml=Ch.legal(S),chk=Ch.inCheck(S,S.turn);
+  if(!ml.length){
+   over=true;
+   if(chk){ const humanWon=who==='h'; status(humanWon?'Checkmate, you win! 🎉':'Checkmate, Miko wins!'); say(humanWon?"Oh no, you got me! Checkmate. That was a really good game!":"Checkmate! I win this round. Want a rematch?",true,humanWon?'surprised':'happy'); }
+   else{ status('Stalemate: draw'); say("Stalemate! Nobody wins this time. Rematch?",true,'relaxed'); }
+   return true;
+  }
+  if(S.half>=100||Ch.insufficient(S)){ over=true; status('Draw'); say("Looks like a draw. Good game!",true,'relaxed'); return true; }
+  return false;
+ }
+ function apply(m,who){
+  const cap=S.b[m.t]||m.ep;
+  S=Ch.make(S,m);last=[m.f,m.t];sel=-1;targets=[];lastTxt=nm(m.f)+'-'+nm(m.t);render();
+  if(finish(who)) return;
+  const chk=Ch.inCheck(S,S.turn);
+  status(who==='h'?'Miko is thinking…':(chk?'Check! Your move':'Your move'));
+  if(who==='a'){
+   if(chk) say(pick(["Check!","Check! Watch your king!"]),false,'happy');
+   else if(cap&&Math.random()<.6) say(pick(["Gotcha!","Mine now!","Sorry, I'll take that."]),false,'happy');
+   else if(Math.random()<.12) say(pick(["Hmm, how about this?","Your turn!","Ooh, this is fun."]),false,'relaxed');
+  }else{
+   if(chk) say("Hey, you're checking me!",false,'surprised');
+   else if(cap&&Math.random()<.6) say(pick(["Hey, that was my piece!","Ouch!","Oh, you got me there."]),false,'surprised');
+   aiTurn();
+  }
+ }
+ function aiTurn(){
+  if(over||S.turn===human) return;
+  thinking=true;status('Miko is thinking…');
+  setTimeout(()=>{ const m=Ch.best(S,+$('cLvl').value); thinking=false; if(m) apply(m,'a'); },450);
+ }
+ function newGame(){
+  human=$('cSide').value;S=Ch.init();sel=-1;targets=[];last=null;over=false;thinking=false;render();
+  status(human==='w'?'Your move (you are White)':'Miko starts…');
+  say(human==='w'?"Ooh, chess! You're white, so you go first!":"Okay, I'll start. You're black!",true,'happy');
+  if(human==='b') aiTurn();
+ }
+ boardEl.onclick=e=>{
+  const d=e.target.closest('.sq');if(!d||over||thinking||S.turn!==human)return;
+  const q=+d.dataset.sq,p=S.b[q];
+  if(sel>=0&&targets.includes(q)){ apply(Ch.legal(S).find(m=>m.f===sel&&m.t===q),'h'); return; }
+  if(p&&p[0]===human){ sel=q;targets=Ch.legal(S).filter(m=>m.f===q).map(m=>m.t); }else{ sel=-1;targets=[]; }
+  render();
+ };
+ App.chessOpen=()=>{ const was=panel.classList.contains('on'); panel.classList.add('on');panel.classList.remove('min'); if(was&&!over&&last){ say("We're already in the middle of a game! Your move.",true); return; } newGame(); };
+ App.chessCtx=()=>{
+  if(!panel.classList.contains('on')||over) return '';
+  const b=S.b,rows=[];for(let r=0;r<8;r++){let n=0,s='';for(let c=0;c<8;c++){const p=b[r*8+c];if(!p)n++;else{if(n){s+=n;n=0;}s+=p[0]==='w'?p[1]:p[1].toLowerCase();}}rows.push(s+(n||''));}
+  return `\n\n[CHESS] You are playing chess against the user right now (user is ${human==='w'?'White':'Black'}, you are ${human==='w'?'Black':'White'}). Position (FEN board): ${rows.join('/')} ${S.turn}. Last move: ${lastTxt||'none'}. The app makes your moves for you; just chat briefly about the game and never invent moves.`;
+ };
+ $('chessBtn').onclick=()=>{ if(panel.classList.contains('on')) panel.classList.remove('on'); else App.chessOpen(); };
+ $('cClose').onclick=()=>panel.classList.remove('on');
+ $('cMin').onclick=()=>panel.classList.toggle('min');
+ $('cNew').onclick=newGame;
+ $('cSide').onchange=newGame;
+
+ /* ---- picture-in-picture button ---- */
+ $('pipBtn').onclick=async()=>{
+  const msg=$('pipMsg');
+  try{
+   if(!App.togglePip) throw new Error('3D view is still loading.');
+   const on=await App.togglePip();
+   if(on){ $('setup').classList.remove('on'); setCookie('miko_setup','1'); }
+   else msg.textContent='Closed the floating window.';
+  }catch(e){ msg.textContent='Could not open it: '+e.message; }
+ };
+})();
 })();
 </script>
 
@@ -1337,9 +1529,71 @@ let quietT = 0;
 let idleAct = null, idleActName = 'look', idleNext = 5, idleT = 0, actW = 0;
 const gazeT = new THREE.Object3D(), gazeOff = new THREE.Vector3(), gazeCur = new THREE.Vector3();
 let gazeNext = 1;
+
+/* ===== Picture-in-picture: draw the 3D view into a video that floats over other apps ===== */
+const PW = 480, PH = 640;
+const pipC = document.createElement('canvas'); pipC.width = PW; pipC.height = PH;
+const pipX = pipC.getContext('2d');
+const pipV = document.createElement('video');
+pipV.muted = true; pipV.playsInline = true; pipV.setAttribute('playsinline', ''); pipV.setAttribute('webkit-playsinline', '');
+pipV.style.cssText = 'position:fixed;left:0;bottom:0;width:4px;height:4px;opacity:.01;pointer-events:none';
+document.body.append(pipV);
+let pipOn = false, pipWorker = null;
+function pipWrap(t, maxW) {
+  const words = t.split(' '), lines = []; let l = '';
+  for (const w of words) { const n = l ? l + ' ' + w : w; if (pipX.measureText(n).width > maxW && l) { lines.push(l); l = w; } else l = n; }
+  if (l) lines.push(l); return lines.slice(-4);
+}
+function pipDraw() {
+  pipX.fillStyle = $('voidSel').value === 'black' ? '#050508' : '#f3f4f9';
+  pipX.fillRect(0, 0, PW, PH);
+  const src = renderer.domElement, sw = src.width, sh = src.height;
+  let cw = Math.min(sw, sh * 0.75), ch = cw / 0.75; if (ch > sh) { ch = sh; cw = ch * 0.75; }
+  pipX.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, PW, PH);
+  const sub = $('sub');
+  if (sub.classList.contains('on') && sub.textContent) {
+    pipX.font = '600 26px system-ui,sans-serif'; pipX.textAlign = 'center'; pipX.lineJoin = 'round';
+    const ls = pipWrap(sub.textContent, PW - 40), dark = $('voidSel').value === 'black';
+    ls.forEach((t, i) => {
+      const y = PH - 24 - (ls.length - 1 - i) * 32;
+      pipX.lineWidth = 6; pipX.strokeStyle = dark ? '#000' : '#fff'; pipX.strokeText(t, PW / 2, y);
+      pipX.fillStyle = dark ? '#fff' : '#241638'; pipX.fillText(t, PW / 2, y);
+    });
+  }
+}
+function pipState() {
+  pipOn = document.pictureInPictureElement === pipV || pipV.webkitPresentationMode === 'picture-in-picture';
+  if (pipOn && !pipWorker) {          // timers in a worker keep animating while the page is in the background
+    try {
+      const url = URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)'], { type: 'text/javascript' }));
+      pipWorker = new Worker(url); pipWorker.onmessage = () => { if (document.hidden) tick(); };
+    } catch (e) { console.error(e); }
+  } else if (!pipOn && pipWorker) { pipWorker.terminate(); pipWorker = null; }
+}
+pipV.addEventListener('enterpictureinpicture', pipState);
+pipV.addEventListener('leavepictureinpicture', pipState);
+pipV.addEventListener('webkitpresentationmodechanged', pipState);
+App.togglePip = async function () {
+  if (pipOn) {
+    if (document.exitPictureInPicture && document.pictureInPictureElement) await document.exitPictureInPicture();
+    else if (pipV.webkitSetPresentationMode) pipV.webkitSetPresentationMode('inline');
+    pipState(); return false;
+  }
+  if (!pipC.captureStream) throw new Error("this browser can't stream the canvas.");
+  if (!pipV.requestPictureInPicture && !pipV.webkitSetPresentationMode) throw new Error("this browser doesn't support picture-in-picture.");
+  pipOn = true; pipDraw();
+  if (!pipV.srcObject) pipV.srcObject = pipC.captureStream(30);
+  await pipV.play();
+  pipDraw();
+  try {
+    if (pipV.requestPictureInPicture) await pipV.requestPictureInPicture();
+    else pipV.webkitSetPresentationMode('picture-in-picture');
+  } catch (e) { pipOn = false; throw e; }
+  pipState(); return true;
+};
+
 const clock = new THREE.Clock();
-function animate() {
-  requestAnimationFrame(animate);
+function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   controls.update();
   updateViewportBounds();
@@ -1720,7 +1974,9 @@ function animate() {
   }
 
   renderer.render(scene, camera);
+  if (pipOn) pipDraw();
 }
+function animate() { requestAnimationFrame(animate); tick(); }
 animate();
 </script>
 </body>
