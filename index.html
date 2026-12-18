@@ -88,13 +88,17 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
 
 <div id="setup"><div class="card">
   <h3>Welcome ✨ Quick setup</h3>
-  <p class="hint" style="font-size:12px">Talk to Miko with your voice. Replies come from OpenRouter. Saved in this browser, so you only do this once.</p>
+  <p class="hint" style="font-size:12px">Talk to Miko with your voice. Replies come from the AI provider you pick below. Your key is saved only in this browser and is sent only to that provider, so you only do this once.</p>
   <p id="sWarn" class="hint" style="display:none;color:#ffb27a;font-size:12px">This page can't save settings here (Android content:// files block storage), so you'll be asked each time. To keep your key, paste it into the CONFIG block at the top of the file with a text editor.</p>
   <label>Miko's outfit</label>
   <select id="sOutfit"><option value="Miko.vrm">Miko</option><option value="Miko dress.vrm">Miko dress</option></select>
-  <label>OpenRouter API key (sk-or-...)</label>
-  <div class="row" style="flex-wrap:nowrap"><input id="sKey" type="password" placeholder="sk-or-..." autocomplete="off" style="margin:4px 0"><button id="sCopy" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
-  <label>OpenRouter model</label>
+  <label>AI provider</label>
+  <select id="sProv"></select>
+  <label>API key (OpenAI, Anthropic, Gemini, OpenRouter, Groq… the provider is auto-detected when you paste it)</label>
+  <div class="row" style="flex-wrap:nowrap"><input id="sKey" type="password" placeholder="Paste your API key" autocomplete="off" style="margin:4px 0"><button id="sCopy" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
+  <label>Base URL (OpenAI-compatible servers only)</label>
+  <input id="sBase" type="text" placeholder="https://your-server/v1" style="display:none">
+  <label>Model (edit if your provider renamed it)</label>
   <input id="sModel" type="text" value="openrouter/free">
   <label>ElevenLabs API key (optional, otherwise browser voice)</label>
   <div class="row" style="flex-wrap:nowrap"><input id="sElKey" type="password" placeholder="optional" autocomplete="off" style="margin:4px 0"><button id="sCopy2" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
@@ -107,12 +111,10 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
  <div id="ph"><span>✨ Voice Companion</span><span id="chev">▾</span></div>
  <div id="pb">
   <h4>AI Chatbot & Voice APIs <span id="cookieBadge" class="badge">Cookies Ready</span></h4>
-  <div class="row">
-    <input id="orKey" type="password" placeholder="OpenRouter API Key (sk-or-...)">
-  </div>
-  <div class="row">
-    <input id="orModel" type="text" placeholder="OpenRouter Model (e.g. openrouter/free)" value="openrouter/free">
-  </div>
+  <div class="row"><select id="orProv" style="width:100%" title="AI provider"></select></div>
+  <div class="row"><input id="orKey" type="password" placeholder="API key"></div>
+  <div class="row"><input id="orBase" type="text" placeholder="Base URL (e.g. http://localhost:11434/v1)" style="display:none"></div>
+  <div class="row"><input id="orModel" type="text" placeholder="Model name" value="openrouter/free"></div>
   <div class="row">
     <input id="elKey" type="password" placeholder="ElevenLabs API Key (optional, uses TTS fallback)">
   </div>
@@ -182,8 +184,12 @@ body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
 const App=window.App={};
 /* ===== CONFIG (edit here instead of a settings panel) ===== */
 const CONFIG={
- openRouterKey:'',                          // sk-or-...  (needed for AI chat replies)
- openRouterModel:'openrouter/free',
+ provider:'',                               // openrouter | openai | anthropic | gemini | groq | mistral | deepseek | xai | together | ollama | custom (blank = detect from key)
+ apiKey:'',                                 // OpenAI sk-..., Anthropic sk-ant-..., Gemini AIza..., OpenRouter sk-or-..., etc.
+ model:'',                                  // blank = provider default
+ baseUrl:'',                                // only for ollama / custom OpenAI-compatible servers
+ openRouterKey:'',                          // (legacy, still works)
+ openRouterModel:'',
  elevenLabsKey:'',                          // optional; leave empty to use the browser voice
  elevenLabsVoiceId:'21m00Tcm4TlvDq8ikWAM',
  elevenLabsModel:'eleven_flash_v2_5'
@@ -229,6 +235,79 @@ function storageWorks(){
   return false;
 }
 
+/* ---- AI providers (OpenAI-compatible unless api:'anthropic') ---- */
+const PROVIDERS=[
+ {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',model:'openrouter/free',ph:'sk-or-...'},
+ {id:'openai',name:'OpenAI',base:'https://api.openai.com/v1',model:'gpt-4o-mini',ph:'sk-proj-... or sk-...'},
+ {id:'anthropic',name:'Anthropic (Claude)',api:'anthropic',base:'https://api.anthropic.com/v1',model:'claude-haiku-5-5',ph:'sk-ant-...'},
+ {id:'gemini',name:'Google Gemini',base:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash',ph:'AIza...'},
+ {id:'groq',name:'Groq',base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',ph:'gsk_...'},
+ {id:'mistral',name:'Mistral',base:'https://api.mistral.ai/v1',model:'mistral-small-latest',ph:'Mistral API key'},
+ {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com/v1',model:'deepseek-chat',ph:'sk-...'},
+ {id:'xai',name:'xAI (Grok)',base:'https://api.x.ai/v1',model:'grok-3-mini',ph:'xai-...'},
+ {id:'together',name:'Together AI',base:'https://api.together.xyz/v1',model:'meta-llama/Llama-3.3-70B-Instruct-Turbo',ph:'Together API key'},
+ {id:'ollama',name:'Ollama / LM Studio (local, no key)',base:'http://localhost:11434/v1',model:'llama3.2',noKey:true,editBase:true,ph:'(no key needed)'},
+ {id:'custom',name:'Custom (OpenAI-compatible)',base:'',model:'',editBase:true,ph:'API key (if the server needs one)'}
+];
+const PROV=id=>PROVIDERS.find(p=>p.id===id)||PROVIDERS[0];
+function detectProvider(k){
+ k=(k||'').trim();
+ if(/^sk-or-/.test(k)) return 'openrouter';
+ if(/^sk-ant-/.test(k)) return 'anthropic';
+ if(/^sk-(proj|svcacct|admin)-/.test(k)||/^sk-[A-Za-z0-9]{40,}$/.test(k)) return 'openai';
+ if(/^AIza/.test(k)) return 'gemini';
+ if(/^gsk_/.test(k)) return 'groq';
+ if(/^xai-/.test(k)) return 'xai';
+ return '';   // Mistral, DeepSeek, Together etc. have no unique prefix: pick them from the list
+}
+function wireProvider(provId,keyId,modelId,baseId){
+ const sel=$(provId),keyEl=$(keyId),modEl=$(modelId),baseEl=$(baseId);
+ sel.innerHTML=PROVIDERS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+ let last=sel.value;
+ const sync=()=>{
+  const p=PROV(sel.value); keyEl.placeholder=p.ph; baseEl.style.display=p.editBase?'':'none';
+  const lb=baseEl.previousElementSibling; if(lb&&lb.tagName==='LABEL') lb.style.display=p.editBase?'':'none';
+ };
+ const apply=(id,keepKey)=>{
+  const p=PROV(id);
+  if(!keepKey&&last!==id){ setCookie('vrm_key_'+last,keyEl.value.trim()); keyEl.value=getCookie('vrm_key_'+id); }   // each provider remembers its own key
+  const m=modEl.value.trim(); if(!m||PROVIDERS.some(q=>q.model===m)) modEl.value=p.model;
+  const b=baseEl.value.trim(); if(p.editBase&&(!b||PROVIDERS.some(q=>q.base&&q.base===b))) baseEl.value=p.base;
+  sel.value=id; last=id; sync();
+ };
+ sel.onchange=()=>{ apply(sel.value,false); saveSettingsToCookies(true); };
+ keyEl.addEventListener('input',()=>{ const d=detectProvider(keyEl.value); if(d&&d!==sel.value) apply(d,true); });
+ return {apply,init:id=>{ sel.value=id; last=id; sync(); }};
+}
+const W={panel:wireProvider('orProv','orKey','orModel','orBase'),setup:wireProvider('sProv','sKey','sModel','sBase')};
+const aiReady=()=>PROV($('orProv').value).noKey||!!$('orKey').value.trim();
+
+async function callLLM({system='',messages,temperature,maxTokens=600}){
+ const P=PROV($('orProv').value), key=$('orKey').value.trim();
+ const model=$('orModel').value.trim()||P.model;
+ const base=(P.editBase?$('orBase').value.trim():P.base).replace(/\/+$/,'');
+ if(!base) throw new Error('Add a base URL for the custom provider.');
+ if(!model) throw new Error('Add a model name.');
+ const msgs=messages.slice(); while(msgs.length&&msgs[0].role!=='user') msgs.shift();   // history trimming can leave an assistant message first
+ let res;
+ if(P.api==='anthropic'){
+  res=await fetch(base+'/messages',{method:'POST',headers:{
+   'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','Content-Type':'application/json'},
+   body:JSON.stringify({model,max_tokens:maxTokens,...(system?{system}:{}),messages:msgs,...(temperature!=null?{temperature}:{})})});
+ }else{
+  const headers={'Content-Type':'application/json'};
+  if(key) headers['Authorization']='Bearer '+key;
+  if(P.id==='openrouter'){ headers['HTTP-Referer']=location.href; headers['X-Title']='VRM Voice Companion'; }   // other providers reject unknown CORS headers
+  res=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({
+   model,messages:[...(system?[{role:'system',content:system}]:[]),...msgs],
+   ...(temperature!=null&&P.id!=='openai'?{temperature}:{})})});   // newer OpenAI models only accept the default temperature
+ }
+ if(!res.ok) throw new Error(P.name+' '+res.status+': '+(await res.text()).slice(0,140));
+ const d=await res.json();
+ if(P.api==='anthropic') return (d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+ return ((d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'').trim();
+}
+
 const DEFAULT_PREPROMPT=`You are a friendly, expressive 3D VRM desktop companion.
 Rules:
 - Keep responses concise, warm, and conversational (1-3 sentences), suitable for spoken dialogue.
@@ -247,8 +326,11 @@ function loadSettingsFromCookies(){
   const pre=getCookie('vrm_preprompt');
   const vMode=getCookie('vrm_void_mode');
 
+  const pv=getCookie('vrm_prov')||detectProvider(orKey)||'openrouter';
+  $('orProv').value=pv; W.panel.init(pv); W.setup.init(pv);
   if(orKey) $('orKey').value=orKey;
-  if(orModel) $('orModel').value=orModel;
+  $('orModel').value=orModel||PROV(pv).model;
+  $('orBase').value=getCookie('vrm_base')||(PROV(pv).editBase?PROV(pv).base:'');
   if(elKey) $('elKey').value=elKey;
   if(elVoice) $('elVoice').value=elVoice;
   if(elModel) $('elModel').value=elModel;
@@ -258,7 +340,10 @@ function loadSettingsFromCookies(){
 
 function saveSettingsToCookies(quiet=false){
   setCookie('vrm_or_key', $('orKey').value.trim());
-  setCookie('vrm_or_model', $('orModel').value.trim()||'openrouter/free');
+  setCookie('vrm_key_'+$('orProv').value, $('orKey').value.trim());
+  setCookie('vrm_prov', $('orProv').value);
+  setCookie('vrm_base', $('orBase').value.trim());
+  setCookie('vrm_or_model', $('orModel').value.trim()||PROV($('orProv').value).model);
   setCookie('vrm_el_key', $('elKey').value.trim());
   setCookie('vrm_el_voice', $('elVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM');
   setCookie('vrm_el_model', $('elModel').value);
@@ -279,8 +364,14 @@ function applyVoidMode(){
 }
 
 loadSettingsFromCookies();
-if(CONFIG.openRouterKey) $('orKey').value=CONFIG.openRouterKey;
-if(CONFIG.openRouterModel) $('orModel').value=CONFIG.openRouterModel;
+{
+ const ck=CONFIG.apiKey||CONFIG.openRouterKey;
+ let cp=CONFIG.provider||(CONFIG.apiKey?detectProvider(CONFIG.apiKey):'')||(CONFIG.openRouterKey?'openrouter':'');
+ if(ck) $('orKey').value=ck;
+ if(cp){ $('orProv').value=cp; W.panel.init(cp); if(!CONFIG.model&&!CONFIG.openRouterModel&&!getCookie('vrm_or_model')) $('orModel').value=PROV(cp).model; }
+ if(CONFIG.model||CONFIG.openRouterModel) $('orModel').value=CONFIG.model||CONFIG.openRouterModel;
+ if(CONFIG.baseUrl) $('orBase').value=CONFIG.baseUrl;
+}
 if(CONFIG.elevenLabsKey) $('elKey').value=CONFIG.elevenLabsKey;
 if(CONFIG.elevenLabsVoiceId) $('elVoice').value=CONFIG.elevenLabsVoiceId;
 if(CONFIG.elevenLabsModel) $('elModel').value=CONFIG.elevenLabsModel;
@@ -289,7 +380,7 @@ $('auto').checked=false;
 applyVoidMode();
 $('voidSel').onchange=applyVoidMode;
 $('saveCfg').onclick=()=>saveSettingsToCookies(false);
-['orKey','orModel','elKey','elVoice','elModel','prePrompt'].forEach(id=>{
+['orKey','orProv','orBase','orModel','elKey','elVoice','elModel','prePrompt'].forEach(id=>{
   $(id).addEventListener('change',()=>saveSettingsToCookies(true));
 });
 
@@ -428,7 +519,7 @@ App.readMouth=function(){
 function status(){
  $('s2').textContent=playing?'Currently playing: '+cur.name:'Currently playing: —';
  let s;
- if(!tracks.length&&!$('orKey').value.trim()) s='Add .mp3 files or OpenRouter key to begin';
+ if(!tracks.length&&!aiReady()) s='Add .mp3 files or an AI API key to begin';
  else if(playing) s='Speaking…';
  else if($('auto').checked&&tracks.length) s='Next line in '+Math.max(0,Math.ceil((nextAt-performance.now())/1000))+'s';
  else s='Ready to chat';
@@ -491,10 +582,9 @@ async function synthesizeElevenLabs(text){
 }
 
 async function rewriteMemoryPrePrompt(userText){
-  const orKey=$('orKey').value.trim();
-  const model=$('orModel').value.trim()||'openrouter/free';
+
   const currentPre=$('prePrompt').value;
-  if(!orKey) return;
+  if(!aiReady()) return;
 
   $('memStatus').textContent='Updating memory…';
   try{
@@ -514,23 +604,7 @@ ${currentPre}
 NEW USER MESSAGE:
 "${userText}"`;
 
-    const res=await fetch('https://openrouter.ai/api/v1/chat/completions',{
-      method:'POST',
-      headers:{
-        'Authorization':'Bearer '+orKey,
-        'Content-Type':'application/json',
-        'HTTP-Referer':location.href,
-        'X-Title':'VRM Voice Companion'
-      },
-      body:JSON.stringify({
-        model,
-        messages:[{role:'user',content:memPrompt}],
-        temperature:0.2
-      })
-    });
-    if(!res.ok) return;
-    const data=await res.json();
-    const out=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content||'').trim();
+    const out=await callLLM({messages:[{role:'user',content:memPrompt}],temperature:0.2,maxTokens:1500});
     if(out && out!=='NO_CHANGE' && out.length>15){
       const cleaned=out.replace(/^```[\w]*\n?/,'').replace(/\n?```$/,'').trim();
       $('prePrompt').value=cleaned;
@@ -554,8 +628,7 @@ async function sendChat(){
 
   if(runCommand(text)){ input.value=''; appendChatMsg('user',text); return; }
 
-  const orKey=$('orKey').value.trim();
-  if(!orKey){
+  if(!aiReady()){
     openSetup();
     return;
   }
@@ -574,31 +647,7 @@ async function sendChat(){
     chatHistory.push({role:'user',content:text});
     if(chatHistory.length>16) chatHistory.splice(0,chatHistory.length-16);
 
-    const model=$('orModel').value.trim()||'openrouter/free';
-    const res=await fetch('https://openrouter.ai/api/v1/chat/completions',{
-      method:'POST',
-      headers:{
-        'Authorization':'Bearer '+orKey,
-        'Content-Type':'application/json',
-        'HTTP-Referer':location.href,
-        'X-Title':'VRM Voice Companion'
-      },
-      body:JSON.stringify({
-        model,
-        messages:[
-          {role:'system',content:systemPrompt+formatInstruction},
-          ...chatHistory
-        ]
-      })
-    });
-
-    if(!res.ok){
-      const err=await res.text();
-      throw new Error('OpenRouter '+res.status+': '+err.slice(0,140));
-    }
-
-    const data=await res.json();
-    let raw=(data.choices&&data.choices[0]&&data.choices[0].message&&data.choices[0].message.content||'').trim();
+    let raw=await callLLM({system:systemPrompt+formatInstruction,messages:chatHistory,maxTokens:600});
 
     let reply=raw, expr='happy', gesture='nod';
     try{
@@ -684,7 +733,7 @@ function startListenNow(){
    if(!tx||playing||performance.now()-speechEnd<900||busyChat) continue;   // ignore her own voice while (and just after) she talks
    appendChatMsg('user','🎤 '+tx);
    if(runCommand(tx)) continue;
-   if($('orKey').value.trim()){ $('chatIn').value=tx; sendChat(); } else openSetup();
+   if(aiReady()){ $('chatIn').value=tx; sendChat(); } else openSetup();
   }
  };
  rec.onerror=e=>{
@@ -700,7 +749,7 @@ let micTouched=false;
 $('micBtn').onclick=()=>{ micTouched=true; if(listening){ setMic(false); try{ rec.stop(); }catch(e){} } else startListen(); };
 
 function openSetup(){
-  $('sKey').value=$('orKey').value; $('sModel').value=$('orModel').value||'openrouter/free';
+  $('sProv').value=$('orProv').value; W.setup.init($('orProv').value); $('sBase').value=$('orBase').value; $('sKey').value=$('orKey').value; $('sModel').value=$('orModel').value||PROV($('orProv').value).model;
   $('sElKey').value=$('elKey').value; $('sElVoice').value=$('elVoice').value||'21m00Tcm4TlvDq8ikWAM';
   $('sOutfit').value=App.getModelName();
   $('sWarn').style.display=storageWorks()?'none':'block';
@@ -729,21 +778,23 @@ const wireCopy=(btnId,inId)=>{ $(btnId).onclick=async()=>{
 wireCopy('sCopy','sKey'); wireCopy('sCopy2','sElKey');
 $('sSkip').onclick=closeSetup;
 $('sSave').onclick=()=>{
+  $('orProv').value=$('sProv').value; W.panel.init($('sProv').value);
   $('orKey').value=$('sKey').value.trim();
-  $('orModel').value=$('sModel').value.trim()||'openrouter/free';
+  $('orBase').value=$('sBase').value.trim();
+  $('orModel').value=$('sModel').value.trim()||PROV($('sProv').value).model;
   $('elKey').value=$('sElKey').value.trim();
   $('elVoice').value=$('sElVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM';
   saveSettingsToCookies(true);
   closeSetup();
-  if($('orKey').value&&!listening) startListen();      // this click counts as the gesture the mic needs
+  if(aiReady()&&!listening) startListen();      // this click counts as the gesture the mic needs
 };
-if(getCookie('miko_setup')!=='1'&&!$('orKey').value.trim()) openSetup();
+if(getCookie('miko_setup')!=='1'&&!aiReady()) openSetup();
 
 // ask for mic access as soon as the page opens (once a key is saved), and start listening
-if($('orKey').value.trim()) startListen();
+if(aiReady()) startListen();
 // some browsers only allow the mic after a click: use the first click anywhere as the fallback
 document.addEventListener('click',e=>{
-  if(micTouched||listening||!$('orKey').value.trim()||e.target.closest('#micBtn,#setup,#cfgBtn')) return;
+  if(micTouched||listening||!aiReady()||e.target.closest('#micBtn,#setup,#cfgBtn')) return;
   startListen();
 },{once:false});
 
@@ -1278,8 +1329,11 @@ let microNext = 3, prevPlaying = false, prevListenOn = false;
 const GESTURES = ['none'];                       // arms stay calm while she talks
 let gestName = 'beat', gestNext = 0, gestW = 0, talkTilt = 0, talkTiltG = 0, talkYaw = 0, talkYawG = 0, talkHeadNext = 0, nodE = 0, nodCool = 0, prevMouthHi = false;
 // NPC-style idle behaviours: every so often she does something on her own while nobody is talking
-const IDLE_DUR = { look: 5, stretch: 3.8, wave: 3.4, sigh: 3.2, sway: 4.2 };
-const IDLE_POOL = ['look', 'look', 'stretch', 'wave', 'sigh', 'sway'];
+const IDLE_DUR = { look: 5, wave: 3.4, sigh: 3.2, sway: 4.2, wring: 5, rub: 4.5, hair: 3.8, shift: 4.5 };
+const IDLE_POOL = ['look', 'look', 'wave', 'sigh', 'sway'];
+const FIDGETS = ['wring', 'rub', 'hair', 'shift', 'sway'];       // restless little movements once nobody has talked for a while
+const FIDGET_AFTER = 12;                                         // seconds of quiet before she starts fidgeting
+let quietT = 0;
 let idleAct = null, idleActName = 'look', idleNext = 5, idleT = 0, actW = 0;
 const gazeT = new THREE.Object3D(), gazeOff = new THREE.Vector3(), gazeCur = new THREE.Vector3();
 let gazeNext = 1;
@@ -1297,7 +1351,9 @@ function animate() {
   listenAmt += ((listening && !playing && !busy ? 1 : 0) - listenAmt) * Math.min(1, dt * 3);
 
   // idle behaviour scheduler
-  const calm = !playing && !busy && !listening && speed < 0.05 && !hasTarget;
+  if (playing || busy) quietT = 0; else quietT += dt;
+  const restless = quietT > FIDGET_AFTER;
+  const calm = !playing && !busy && (!listening || restless) && speed < 0.05 && !hasTarget;
   if (idleAct) {
     idleAct.t += dt;
     if (!calm && idleAct.t < idleAct.dur - 0.6) idleAct.t = idleAct.dur - 0.6;   // someone needs her: ease out
@@ -1305,9 +1361,11 @@ function animate() {
   } else if (calm) {
     idleNext -= dt;
     if (idleNext <= 0) {
-      const nm = IDLE_POOL[(Math.random() * IDLE_POOL.length) | 0];
+      const pool = restless && Math.random() < 0.8 ? FIDGETS : IDLE_POOL;
+      let nm = pool[(Math.random() * pool.length) | 0];
+      if (nm === idleActName) nm = pool[(Math.random() * pool.length) | 0];   // avoid doing the same thing twice in a row
       idleAct = { name: nm, t: 0, dur: IDLE_DUR[nm] }; idleActName = nm;
-      idleNext = 6 + Math.random() * 9;
+      idleNext = restless ? 2 + Math.random() * 4 : 6 + Math.random() * 9;   // the longer it is quiet, the more often she fidgets
     }
   } else idleNext = Math.max(idleNext, 4);
   if (idleAct) idleT = idleAct.t;
@@ -1354,16 +1412,27 @@ function animate() {
     }
   }
   A.fwdL += A0.fl || 0; A.fwdR += A0.fr || 0; A.zL += A0.zl || 0; A.zR += A0.zr || 0; A.flexL += A0.el || 0; A.flexR += A0.er || 0;
-  if (an === 'stretch') {                       // both arms overhead, lean back
-    A.fwdL = A.fwdR = 2.4 * aw; A.zL = A.zR = 1.0 * aw;
-    A.flexL = A.flexR = -0.2 * aw; A.back = 0.12 * aw; A.headUp = 0.1 * aw; A.shr = 0.05 * aw;
-  } else if (an === 'wave') {                   // friendly wave with the right hand
+  if (an === 'wave') {                   // friendly wave with the right hand
     A.fwdR = 0.7 * aw; A.zR = 0.7 * aw;
     A.flexR = aw * (1.2 + 0.35 * Math.sin(idleT * 9)); A.tilt = 0.1 * aw;
   } else if (an === 'sway') {                   // rock gently from foot to foot
     A.sway = Math.sin(idleT * 1.6) * aw * 1.3; A.tilt = 0.04 * Math.sin(idleT * 1.6) * aw;
   } else if (an === 'sigh') {
     A.headUp = deep * 0.04;
+  } else if (an === 'wring') {                  // hands together in front, fiddling with her fingers
+    const o = Math.sin(idleT * 3.2);
+    A.fwdL = (0.5 + 0.07 * o) * aw; A.fwdR = (0.5 - 0.07 * o) * aw; A.zL = A.zR = 0.12 * aw;
+    A.flexL = (1.6 + 0.12 * o) * aw; A.flexR = (1.6 - 0.12 * o) * aw; A.headUp = -0.04 * aw;
+  } else if (an === 'rub') {                    // rubs her left arm, a little shy
+    const o = Math.sin(idleT * 3.6);
+    A.fwdR = (0.5 + 0.1 * o) * aw; A.zR = 0.15 * aw; A.flexR = (1.7 + 0.1 * o) * aw;
+    A.fwdL = 0.3 * aw; A.zL = 0.1 * aw; A.flexL = 1.1 * aw; A.tilt = 0.05 * aw; A.headUp = -0.05 * aw;
+  } else if (an === 'hair') {                   // tucks her hair behind her ear
+    const o = Math.sin(idleT * 4);
+    A.fwdR = 1.1 * aw; A.zR = 0.45 * aw; A.flexR = (2.0 + 0.1 * o) * aw; A.tilt = -0.07 * aw;
+  } else if (an === 'shift') {                  // restless weight shifting with little shoulder shrugs
+    const o = Math.sin(idleT * 2.2);
+    A.sway = o * aw * 1.6; A.tilt = 0.05 * o * aw; A.shr = (0.5 + 0.5 * o) * 0.07 * aw;
   }
 
   // Movement (WASD / Arrows / Click target / Wander)
