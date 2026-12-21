@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Miko</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Miko">
+<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-512.png">
+<script type="importmap">
+{"imports":{
+"three":"https://unpkg.com/three@0.169.0/build/three.module.js",
+"three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/",
+"three/examples/jsm/":"https://unpkg.com/three@0.169.0/examples/jsm/"
+}}
+</script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#eee}
+body{background:radial-gradient(ellipse at 50% 35%,#ffffff 0%,#eef0f6 100%)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#sub{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(10px);max-width:84vw;padding:0;background:none;border:0;box-shadow:none;color:#241638;font-weight:600;font-size:clamp(16px,2.6vw,24px);text-align:center;text-shadow:0 0 3px #fff,0 0 6px #fff,0 0 12px #fff,0 1px 2px rgba(255,255,255,.9);opacity:0;transition:opacity .4s,transform .4s;pointer-events:none;z-index:3}
+#sub.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#panel{display:none !important;position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;width:330px;max-width:calc(100vw - 20px);max-height:calc(100% - 86px);display:flex;flex-direction:column;background:rgba(18,14,34,.84);border:1px solid rgba(255,255,255,.14);border-radius:14px;backdrop-filter:blur(12px);font-size:13px;box-shadow:0 8px 30px rgba(0,0,0,.4);z-index:4}
+#ph{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;font-weight:600;cursor:pointer;user-select:none}
+#pb{padding:0 12px 12px;overflow:auto}
+#panel.min #pb{display:none}
+h4{margin:12px 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#c9a8ff}
+button,.btn,select,input,textarea{font:inherit;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:8px 12px;touch-action:manipulation}
+button,.btn{cursor:pointer;display:inline-block}
+button:hover,.btn:hover{background:rgba(255,160,230,.28)}
+input[type=file]{display:none}
+input[type=number]{width:58px}
+input[type=range]{padding:0;width:100%}
+input[type=text],input[type=password],textarea{width:100%}
+textarea{resize:vertical}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.st{font-size:12px;color:#bfe;line-height:1.6}
+.tr{background:rgba(255,255,255,.06);border-radius:8px;margin:4px 0;padding:5px}
+.tr .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr.cur{outline:1px solid #ff9be0}
+.ed{display:none;margin-top:6px}.tr.open .ed{display:block}
+.ed textarea{width:100%;height:54px;resize:vertical}
+.ed label{display:block;font-size:11px;color:#bbb;margin-top:4px}
+.small{padding:3px 8px}
+summary{cursor:pointer;margin:8px 0;color:#c9a8ff}
+.hint{color:#aaa;font-size:11px;margin:4px 0}
+.badge{display:inline-block;font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,255,190,.16);color:#9ff7c8;margin-left:6px}
+
+/* Chat UI */
+#chatBar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(640px,calc(100vw - 20px));display:flex;gap:8px;align-items:center;background:rgba(18,14,34,.84);border:1px solid rgba(255,150,220,.35);border-radius:14px;padding:8px 10px;backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.45);z-index:4}
+#chatIn{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);padding:9px 12px;border-radius:10px;outline:none}
+#chatIn:focus{border-color:#ff9be0}
+#chatLog{position:fixed;left:12px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:320px;max-width:calc(100vw - 24px);max-height:220px;overflow-y:auto;display:none;flex-direction:column;gap:6px;background:rgba(18,14,34,.78);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px;backdrop-filter:blur(10px);font-size:12px;z-index:3}
+#chatLog.on{display:flex}
+body.call #chatLog{display:none !important}
+body.call #toggleLog,body.call #chatIn,body.call #chatSend{display:none}
+body.call #chatBar{width:auto;justify-content:center;gap:12px;padding:8px 14px}
+.msg{padding:6px 10px;border-radius:10px;line-height:1.4;word-wrap:break-word}
+.msg.u{align-self:flex-end;background:rgba(201,168,255,.24);border:1px solid rgba(201,168,255,.35)}
+.msg.a{align-self:flex-start;background:rgba(255,155,224,.18);border:1px solid rgba(255,155,224,.3)}
+#setup{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(255,255,255,.55);backdrop-filter:blur(6px)}
+#setup.on{display:flex}
+#setup .card{width:min(420px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto;background:rgba(18,14,34,.95);border:1px solid rgba(255,150,220,.4);border-radius:16px;padding:18px;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+#setup h3{margin:0 0 6px;font-size:18px}
+#setup input,#setup select{width:100%;margin:4px 0}
+#setup label{display:block;font-size:11px;color:#bbb;margin-top:8px}
+#micBtn.on{background:rgba(255,80,120,.55);border-color:#ff9bb0;animation:mic 1.2s infinite}
+@keyframes mic{50%{box-shadow:0 0 0 5px rgba(255,100,140,.25)}}
+
+/* Chess overlay: square, responsive board that never stretches */
+#chessModal{position:fixed;inset:0;z-index:30;display:none;align-items:center;justify-content:center;padding:12px;background:rgba(7,5,16,.48);backdrop-filter:blur(8px)}
+#chessModal.on{display:flex}#chessCard{width:min(620px,96vw);max-height:calc(100dvh - 24px);overflow:auto;background:rgba(18,14,34,.96);border:1px solid rgba(255,155,224,.4);border-radius:18px;padding:12px;box-shadow:0 18px 55px #0008}
+#chessTop{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}#chessStatus{text-align:center;color:#f2c9ef;font-weight:650;font-size:clamp(13px,3.5vw,17px);margin:6px 0 10px}
+#chessBoard{width:min( min(88vw, 56dvh), 560px);aspect-ratio:1/1;margin:0 auto;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));overflow:hidden;border-radius:10px;border:2px solid #8e6eaa;touch-action:manipulation}
+.chSq{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:0;font-family:serif;font-size:clamp(22px,7.2vw,48px);line-height:1;color:#21152b;text-shadow:0 1px 1px #fff7;position:relative}
+.chSq.light{background:#eadcf5}.chSq.dark{background:#9876b9}.chSq.sel{box-shadow:inset 0 0 0 4px #ffb4e5}.chSq.target:after{content:'';position:absolute;width:23%;height:23%;border-radius:50%;background:#5cdd9a99}.chSq.capture:after{content:'';position:absolute;inset:5%;border:4px solid #ff8eafaa;border-radius:50%}
+#chessActions{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:10px}#chessNote{font-size:12px;color:#cbbbd5;text-align:center;margin:8px 0 2px;min-height:18px}
+#pipHint{font-size:11px;color:#cbbbd5;line-height:1.4;margin:6px 0}
+body.pipActive #chatBar,body.pipActive #chatLog,body.pipActive #sub,body.pipActive #setup,body.pipActive #chessModal{display:none!important}
+@media(max-height:520px){#chessCard{padding:8px}#chessBoard{width:min(78vw,68dvh)}#chessStatus{margin:3px 0 6px}}
+
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="sub"></div>
+
+<div id="chatLog"></div>
+<div id="chatBar">
+  <button id="toggleLog" class="small" title="Toggle chat history">💬</button>
+  <button id="cfgBtn" class="small" title="Settings">⚙</button>
+  <button id="micBtn" class="small" title="Call mode: talk with your voice (tap again to end)">🎤</button>
+  <button id="contactBtn" class="small" title="Add Miko to your contacts">＋</button>
+  <input id="chatIn" type="text" enterkeyhint="send" placeholder="Say something to Miko…" autocomplete="off">
+  <button id="chatSend">Send</button>
+</div>
+
+<div id="setup"><div class="card">
+  <h3>Welcome ✨ Quick setup</h3>
+  <p class="hint" style="font-size:12px">Talk to Miko with your voice. Replies come from the AI provider you pick below. Your key is saved only in this browser and is sent only to that provider, so you only do this once.</p>
+  <p id="sWarn" class="hint" style="display:none;color:#ffb27a;font-size:12px">This page can't save settings here (Android content:// files block storage), so you'll be asked each time. To keep your key, paste it into the CONFIG block at the top of the file with a text editor.</p>
+  <label>Miko's outfit</label>
+  <select id="sOutfit"><option value="Miko.vrm">Miko</option><option value="Miko dress.vrm">Miko dress</option></select>
+  <label>Idle animation (choose Bored.fbx once; it will be saved in this browser)</label>
+  <input id="boredIn" type="file" accept=".fbx" style="display:block;width:100%">
+  <label>AI provider</label>
+  <select id="sProv"></select>
+  <label>API key (OpenAI, Anthropic, Gemini, OpenRouter, Groq… the provider is auto-detected when you paste it)</label>
+  <div class="row" style="flex-wrap:nowrap"><input id="sKey" type="password" placeholder="Paste your API key" autocomplete="off" style="margin:4px 0"><button id="sCopy" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
+  <label>Base URL (OpenAI-compatible servers only)</label>
+  <input id="sBase" type="text" placeholder="https://your-server/v1" style="display:none">
+  <label>Model (edit if your provider renamed it)</label>
+  <input id="sModel" type="text" value="openrouter/free">
+  <label>ElevenLabs API key (optional, otherwise browser voice)</label>
+  <div class="row" style="flex-wrap:nowrap"><input id="sElKey" type="password" placeholder="optional" autocomplete="off" style="margin:4px 0"><button id="sCopy2" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
+  <label>ElevenLabs voice ID (optional)</label>
+  <input id="sElVoice" type="text" value="21m00Tcm4TlvDq8ikWAM">
+  <div class="row"><button id="pipStart" type="button">⧉ Open Miko in Picture-in-Picture</button></div>
+  <p id="pipHint" class="hint">PiP availability depends on your browser. Android web pages cannot create a transparent always-on-top character on the lock screen; native Android support is required for that.</p>
+  <div class="row"><label><input type="checkbox" id="wakeOnly" checked> Wake word: only answer after “Miko” or “Hey Miko”</label></div>
+<div class="row"><button id="bgOpen" type="button">🎧 Set up background listening</button></div>
+<div class="row" style="margin-top:12px"><button id="sSave">Save &amp; start talking 🎤</button><button id="sSkip">Skip</button></div>
+</div></div>
+
+<div id="panel">
+ <div id="ph"><span>✨ Voice Companion</span><span id="chev">▾</span></div>
+ <div id="pb">
+  <h4>AI Chatbot & Voice APIs <span id="cookieBadge" class="badge">Cookies Ready</span></h4>
+  <div class="row"><select id="orProv" style="width:100%" title="AI provider"></select></div>
+  <div class="row"><input id="orKey" type="password" placeholder="API key"></div>
+  <div class="row"><input id="orBase" type="text" placeholder="Base URL (e.g. http://localhost:11434/v1)" style="display:none"></div>
+  <div class="row"><input id="orModel" type="text" placeholder="Model name" value="openrouter/free"></div>
+  <div class="row">
+    <input id="elKey" type="password" placeholder="ElevenLabs API Key (optional, uses TTS fallback)">
+  </div>
+  <div class="row">
+    <input id="elVoice" type="text" placeholder="ElevenLabs Voice ID" value="21m00Tcm4TlvDq8ikWAM" style="flex:1">
+    <select id="elModel" style="width:125px" title="ElevenLabs Model">
+      <option value="eleven_flash_v2_5">Flash v2.5</option>
+      <option value="eleven_v4_turbo">Eleven v4 Turbo</option>
+      <option value="eleven_v4">Eleven v4</option>
+      <option value="eleven_multilingual_v2" selected>Multilingual v2 (recommended)</option>
+    </select>
+  </div>
+  <label style="display:block;font-size:11px;color:#bbb;margin-top:6px">Pre-Prompt / Rules & Auto-Updated Memories:</label>
+  <textarea id="prePrompt" rows="6" placeholder="System instructions & rules..."></textarea>
+  <div class="row">
+    <button id="saveCfg" class="small">💾 Save to Cookies</button>
+    <button id="clearChat" class="small">🧹 Clear Chat</button>
+    <span id="memStatus" class="hint"></span>
+  </div>
+  <p class="hint">Keys and pre-prompt are stored in cookies. Whenever you share details about yourself in chat, the AI automatically rewrites the memory section inside the pre-prompt above.</p>
+
+  <h4>Model & Void</h4>
+  <div class="row">
+   <label class="btn">Load .vrm<input id="vrmIn" type="file" accept=".vrm"></label>
+   <select id="voidSel" title="Void color">
+     <option value="white">⬜ White Void</option>
+     <option value="black">⬛ Black Void</option>
+   </select>
+  </div>
+  <div class="row">
+   <button id="recenter" class="small">🎯 Recenter</button>
+   <label>Cam height <input type="range" id="camH" min=".8" max="2" step=".05" value="1.4" style="width:110px"></label>
+  </div>
+
+  <h4>Recent models</h4>
+  <div id="recentList"><div class="hint">No saved models yet.</div></div>
+  <div class="row"><label><input type="checkbox" id="autoLoad" checked> Auto-load last model on start</label></div>
+  <p class="hint">Models you load are saved in this browser, so you don't have to import them again.</p>
+
+  <h4>Audio lines</h4>
+  <div class="row"><label class="btn">Add .mp3 files<input id="mp3In" type="file" accept="audio/mpeg,audio/*,.mp3" multiple></label></div>
+  <div class="row"><button id="addLine">＋ Add text line</button><label><input type="checkbox" id="ttsOn" checked> Voice text lines</label></div>
+  <div id="list"></div>
+  <p class="hint">✎ edit subtitle / expression for any line.</p>
+
+  <h4>Talk timer</h4>
+  <div class="row"><label><input type="checkbox" id="auto" checked> Auto-Talk</label></div>
+  <div class="row">Every <input id="tmin" type="number" min="1" value="10"> – <input id="tmax" type="number" min="1" value="30"> sec</div>
+  <div class="row"><button id="now">🎤 Speak Now</button><button id="stop">⏹ Stop</button></div>
+
+  <h4>Movement</h4>
+  <div class="row"><label><input type="checkbox" id="wander" checked> Wander around</label></div>
+  <div class="row"><button id="home">🏠 Back to center</button></div>
+  <p class="hint">Scroll to zoom. Tap/click the floor to make her walk there, or steer with WASD / arrow keys. She stops to talk.</p>
+  <p class="hint">🎤 Command (typed in chat or spoken with the mic button): <b>come here</b>. Works without an API key.</p>
+
+  <h4>Status</h4>
+  <div class="st" id="s1">Model: none loaded</div>
+  <div class="st" id="s2"></div>
+  <div class="st" id="s3"></div>
+ </div>
+</div>
+
+<div id="chessModal" aria-label="Chess with Miko">
+ <div id="chessCard">
+  <div id="chessTop"><strong>♟ Chess with Miko</strong><button id="chessClose" aria-label="Close chess">✕</button></div>
+  <div id="chessStatus">Your move — you are White</div>
+  <div id="chessBoard" role="grid" aria-label="Chess board"></div>
+  <div id="chessActions"><button id="chessNew">New game</button><button id="chessFlip">Flip board</button><button id="chessResign">Resign</button></div>
+  <div id="chessNote">Ask Miko to play chess any time to open this board.</div>
+ </div>
+</div>
+
+<div id="bgAsk" role="dialog" aria-label="Background listening" style="display:none;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:9999;background:#1d1b2e;color:#fff;border:1px solid #6f6a9a;border-radius:14px;padding:16px;font:15px/1.4 system-ui,sans-serif">
+<strong>Let Miko keep listening in the background?</strong>
+<p style="margin:8px 0">Say “Miko” or “Hey Miko” to wake her. This uses the mic and more battery, and your browser may send what it hears to its speech service. Phones often stop the mic when you leave the browser or lock the screen.</p>
+<p id="bgState" style="margin:8px 0"></p>
+<button id="bgYes" type="button">Allow</button> <button id="bgPip" type="button">Float Miko</button> <button id="bgNo" type="button">Not now</button>
+</div>
+<script>
+/* ===== UI + AUDIO + AI CHAT + COOKIE MEMORY ===== */
+(function(){
+const App=window.App={};
+/* ===== CONFIG (edit here instead of a settings panel) ===== */
+const CONFIG={
+ provider:'',                               // openrouter | openai | anthropic | gemini | groq | mistral | deepseek | xai | together | ollama | custom (blank = detect from key)
+ apiKey:'',                                 // OpenAI sk-..., Anthropic sk-ant-..., Gemini AIza..., OpenRouter sk-or-..., etc.
+ model:'',                                  // blank = provider default
+ baseUrl:'',                                // only for ollama / custom OpenAI-compatible servers
+ openRouterKey:'',                          // (legacy, still works)
+ openRouterModel:'',
+ elevenLabsKey:'',                          // optional; leave empty to use the browser voice
+ elevenLabsVoiceId:'21m00Tcm4TlvDq8ikWAM',
+ elevenLabsModel:'eleven_multilingual_v2'
+};
+const PRESETS=[
+ {keys:['nani','doing','01','idle1'],text:"Hey, hey, what are you doing right now?",expr:'happy',amt:0.7,gesture:'tilt'},
+ {keys:['muri','overwork','02','idle2'],text:"Don't overwork yourself, okay? Because I'm worried about you.",expr:'relaxed',amt:0.8,gesture:'none'},
+ {keys:['okaeri','welcome','03'],text:"Welcome back! I was waiting for you!",expr:'happy',amt:1.0,gesture:'nod'}
+];
+const EMBED=[{"name": "idle1.mp3", "url": ""}, {"name": "idle2rare.mp3", "url": ""}, {"name": "Welcome.mp3", "url": ""}];
+const $=id=>document.getElementById(id), clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+let speechEnd=0, ttsStart=0, ttsBase=0, ttsText=''; const tracks=[]; let cur=null,playing=false,lastIdx=-1,nextAt=0,ac,an,fd;
+const au=new Audio();
+au.crossOrigin='anonymous';
+au.preload='auto';
+au.playsInline=true;
+au.volume=1;
+App.get=()=>({cur,playing,listening,busy:busyChat});
+App.setModelStatus=t=>{$('s1').textContent=t;};
+setTimeout(()=>{ if(!App.ready) App.setModelStatus('Model: 3D libraries not loaded (check internet, then reload)'); },10000);
+
+/* ---- Cookie helpers (with localStorage fallback) ---- */
+const memStore={};
+function setCookie(name, val, days=365){
+  memStore[name]=val;
+  try{
+    const exp=new Date(Date.now()+days*864e5).toUTCString();
+    document.cookie=`${name}=${encodeURIComponent(val)}; expires=${exp}; path=/; SameSite=Lax`;
+  }catch(e){}
+  try{ localStorage.setItem('ck_fb_'+name, val); }catch(e){}
+}
+function getCookie(name){
+  try{
+    const prefix=name+'=';
+    for(let p of (document.cookie||'').split(';')){
+      p=p.trim();
+      if(p.startsWith(prefix)) return decodeURIComponent(p.slice(prefix.length));
+    }
+  }catch(e){}
+  try{ const v=localStorage.getItem('ck_fb_'+name); if(v) return v; }catch(e){}
+  return memStore[name]||'';
+}
+function storageWorks(){
+  try{ localStorage.setItem('ck_t','1'); localStorage.removeItem('ck_t'); return true; }catch(e){}
+  try{ document.cookie='ck_t=1; path=/'; const ok=(document.cookie||'').includes('ck_t=1'); document.cookie='ck_t=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'; return ok; }catch(e){}
+  return false;
+}
+
+/* ---- AI providers (OpenAI-compatible unless api:'anthropic') ---- */
+const PROVIDERS=[
+ {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',model:'openrouter/free',ph:'sk-or-...'},
+ {id:'openai',name:'OpenAI',base:'https://api.openai.com/v1',model:'gpt-4o-mini',ph:'sk-proj-... or sk-...'},
+ {id:'anthropic',name:'Anthropic (Claude)',api:'anthropic',base:'https://api.anthropic.com/v1',model:'claude-haiku-5-5',ph:'sk-ant-...'},
+ {id:'gemini',name:'Google Gemini',base:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash',ph:'AIza...'},
+ {id:'groq',name:'Groq',base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',ph:'gsk_...'},
+ {id:'mistral',name:'Mistral',base:'https://api.mistral.ai/v1',model:'mistral-small-latest',ph:'Mistral API key'},
+ {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com/v1',model:'deepseek-chat',ph:'sk-...'},
+ {id:'xai',name:'xAI (Grok)',base:'https://api.x.ai/v1',model:'grok-3-mini',ph:'xai-...'},
+ {id:'together',name:'Together AI',base:'https://api.together.xyz/v1',model:'meta-llama/Llama-3.3-70B-Instruct-Turbo',ph:'Together API key'},
+ {id:'ollama',name:'Ollama / LM Studio (local, no key)',base:'http://localhost:11434/v1',model:'llama3.2',noKey:true,editBase:true,ph:'(no key needed)'},
+ {id:'custom',name:'Custom (OpenAI-compatible)',base:'',model:'',editBase:true,ph:'API key (if the server needs one)'}
+];
+const PROV=id=>PROVIDERS.find(p=>p.id===id)||PROVIDERS[0];
+function detectProvider(k){
+ k=(k||'').trim();
+ if(/^sk-or-/.test(k)) return 'openrouter';
+ if(/^sk-ant-/.test(k)) return 'anthropic';
+ if(/^sk-(proj|svcacct|admin)-/.test(k)||/^sk-[A-Za-z0-9]{40,}$/.test(k)) return 'openai';
+ if(/^AIza/.test(k)) return 'gemini';
+ if(/^gsk_/.test(k)) return 'groq';
+ if(/^xai-/.test(k)) return 'xai';
+ return '';   // Mistral, DeepSeek, Together etc. have no unique prefix: pick them from the list
+}
+function wireProvider(provId,keyId,modelId,baseId){
+ const sel=$(provId),keyEl=$(keyId),modEl=$(modelId),baseEl=$(baseId);
+ sel.innerHTML=PROVIDERS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+ let last=sel.value;
+ const sync=()=>{
+  const p=PROV(sel.value); keyEl.placeholder=p.ph; baseEl.style.display=p.editBase?'':'none';
+  const lb=baseEl.previousElementSibling; if(lb&&lb.tagName==='LABEL') lb.style.display=p.editBase?'':'none';
+ };
+ const apply=(id,keepKey)=>{
+  const p=PROV(id);
+  if(!keepKey&&last!==id){ setCookie('vrm_key_'+last,keyEl.value.trim()); keyEl.value=getCookie('vrm_key_'+id); }   // each provider remembers its own key
+  const m=modEl.value.trim(); if(!m||PROVIDERS.some(q=>q.model===m)) modEl.value=p.model;
+  const b=baseEl.value.trim(); if(p.editBase&&(!b||PROVIDERS.some(q=>q.base&&q.base===b))) baseEl.value=p.base;
+  sel.value=id; last=id; sync();
+ };
+ sel.onchange=()=>{ apply(sel.value,false); saveSettingsToCookies(true); };
+ keyEl.addEventListener('input',()=>{ const d=detectProvider(keyEl.value); if(d&&d!==sel.value) apply(d,true); });
+ return {apply,init:id=>{ sel.value=id; last=id; sync(); }};
+}
+const W={panel:wireProvider('orProv','orKey','orModel','orBase'),setup:wireProvider('sProv','sKey','sModel','sBase')};
+const aiReady=()=>PROV($('orProv').value).noKey||!!$('orKey').value.trim();
+
+async function callLLM({system='',messages,temperature,maxTokens=600}){
+ const P=PROV($('orProv').value), key=$('orKey').value.trim();
+ const model=$('orModel').value.trim()||P.model;
+ const base=(P.editBase?$('orBase').value.trim():P.base).replace(/\/+$/,'');
+ if(!base) throw new Error('Add a base URL for the custom provider.');
+ if(!model) throw new Error('Add a model name.');
+ const msgs=messages.slice(); while(msgs.length&&msgs[0].role!=='user') msgs.shift();   // history trimming can leave an assistant message first
+ let res;
+ if(P.api==='anthropic'){
+  res=await fetch(base+'/messages',{method:'POST',headers:{
+   'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','Content-Type':'application/json'},
+   body:JSON.stringify({model,max_tokens:maxTokens,...(system?{system}:{}),messages:msgs,...(temperature!=null?{temperature}:{})})});
+ }else{
+  const headers={'Content-Type':'application/json'};
+  if(key) headers['Authorization']='Bearer '+key;
+  if(P.id==='openrouter'){ headers['HTTP-Referer']=location.href; headers['X-Title']='VRM Voice Companion'; }   // other providers reject unknown CORS headers
+  res=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({
+   model,messages:[...(system?[{role:'system',content:system}]:[]),...msgs],
+   ...(temperature!=null&&P.id!=='openai'?{temperature}:{})})});   // newer OpenAI models only accept the default temperature
+ }
+ if(!res.ok) throw new Error(P.name+' '+res.status+': '+(await res.text()).slice(0,140));
+ const d=await res.json();
+ if(P.api==='anthropic') return (d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+ return ((d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'').trim();
+}
+
+const DEFAULT_PREPROMPT=`You are Miko, a friendly, expressive 3D VRM companion. Your name is Miko; if asked your name, say Miko.
+Rules:
+- Keep responses concise, warm, and conversational (1-3 sentences), suitable for spoken dialogue.
+- Never use markdown formatting, asterisks, or emojis in your spoken reply.
+- Always remember and naturally reference the user's memories listed below.
+
+[MEMORIES ABOUT THE USER]
+- No personal details learned yet.`;
+
+function loadSettingsFromCookies(){
+  const orKey=getCookie('vrm_or_key');
+  const orModel=getCookie('vrm_or_model');
+  const elKey=getCookie('vrm_el_key');
+  const elVoice=getCookie('vrm_el_voice')||(()=>{try{return localStorage.getItem('miko_el_voice')||''}catch(e){return ''}})();
+  const elModel=getCookie('vrm_el_model');
+  const pre=getCookie('vrm_preprompt');
+  const vMode=getCookie('vrm_void_mode');
+
+  const pv=getCookie('vrm_prov')||detectProvider(orKey)||'openrouter';
+  $('orProv').value=pv; W.panel.init(pv); W.setup.init(pv);
+  if(orKey) $('orKey').value=orKey;
+  $('orModel').value=orModel||PROV(pv).model;
+  $('orBase').value=getCookie('vrm_base')||(PROV(pv).editBase?PROV(pv).base:'');
+  if(elKey) $('elKey').value=elKey;
+  if(elVoice) $('elVoice').value=elVoice;
+  if(elModel) $('elModel').value=elModel;
+  $('prePrompt').value=pre||DEFAULT_PREPROMPT;
+  if(vMode==='black' || vMode==='white') $('voidSel').value=vMode;
+}
+
+function saveSettingsToCookies(quiet=false){
+  setCookie('vrm_or_key', $('orKey').value.trim());
+  setCookie('vrm_key_'+$('orProv').value, $('orKey').value.trim());
+  setCookie('vrm_prov', $('orProv').value);
+  setCookie('vrm_base', $('orBase').value.trim());
+  setCookie('vrm_or_model', $('orModel').value.trim()||PROV($('orProv').value).model);
+  setCookie('vrm_el_key', $('elKey').value.trim());
+  setCookie('vrm_el_voice', $('elVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM');
+  try{localStorage.setItem('miko_el_voice',$('elVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM')}catch(e){}
+  setCookie('vrm_el_model', $('elModel').value);
+  setCookie('vrm_preprompt', $('prePrompt').value);
+  setCookie('vrm_void_mode', $('voidSel').value);
+  if(!quiet){
+    $('cookieBadge').textContent='Saved ✓';
+    setTimeout(()=>{$('cookieBadge').textContent='Cookies Ready';},2000);
+  }
+}
+
+function applyVoidMode(){
+  const isBlack=$('voidSel').value==='black';
+  document.body.style.background=isBlack
+    ? '#050508'
+    : 'radial-gradient(ellipse at 50% 35%,#ffffff 0%,#eef0f6 100%)';
+  saveSettingsToCookies(true);
+}
+
+loadSettingsFromCookies();
+{
+ const ck=CONFIG.apiKey||CONFIG.openRouterKey;
+ let cp=CONFIG.provider||(CONFIG.apiKey?detectProvider(CONFIG.apiKey):'')||(CONFIG.openRouterKey?'openrouter':'');
+ if(ck) $('orKey').value=ck;
+ if(cp){ $('orProv').value=cp; W.panel.init(cp); if(!CONFIG.model&&!CONFIG.openRouterModel&&!getCookie('vrm_or_model')) $('orModel').value=PROV(cp).model; }
+ if(CONFIG.model||CONFIG.openRouterModel) $('orModel').value=CONFIG.model||CONFIG.openRouterModel;
+ if(CONFIG.baseUrl) $('orBase').value=CONFIG.baseUrl;
+}
+if(CONFIG.elevenLabsKey) $('elKey').value=CONFIG.elevenLabsKey;
+if(CONFIG.elevenLabsVoiceId) $('elVoice').value=CONFIG.elevenLabsVoiceId;
+if(CONFIG.elevenLabsModel) $('elModel').value=CONFIG.elevenLabsModel;
+$('voidSel').value='white';
+$('auto').checked=false;
+applyVoidMode();
+$('voidSel').onchange=applyVoidMode;
+$('saveCfg').onclick=()=>saveSettingsToCookies(false);
+['orKey','orProv','orBase','orModel','elKey','elVoice','elModel','prePrompt'].forEach(id=>{
+  $(id).addEventListener('change',()=>saveSettingsToCookies(true));
+});
+$('sElVoice').addEventListener('change',()=>{const v=$('sElVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM';setCookie('vrm_el_voice',v);try{localStorage.setItem('miko_el_voice',v)}catch(e){}});
+
+/* ---- Audio & Lip-sync ---- */
+function initAudio(){
+ if(ac) return;
+ ac=new (window.AudioContext||window.webkitAudioContext)();
+ an=ac.createAnalyser(); an.fftSize=1024; an.smoothingTimeConstant=.5; fd=new Uint8Array(an.frequencyBinCount);
+ try{ const src=ac.createMediaElementSource(au); src.connect(an); an.connect(ac.destination); }catch(e){ console.error(e); }
+}
+function presetFor(name,i){
+ const n=name.toLowerCase();
+ const p=PRESETS.find(p=>p.keys.some(k=>n.includes(k)))||PRESETS[i];
+ return p?{text:p.text,expr:p.expr,amt:p.amt,gesture:p.gesture}:{text:name.replace(/\.[^.]+$/,''),expr:'neutral',amt:.5,gesture:'none'};
+}
+function addTrack(name,url){ tracks.push(Object.assign({name,url,weight:/rare/i.test(name)?.25:/welcome|okaeri/i.test(name)?.2:1},presetFor(name,tracks.length))); }
+function addText(l){ tracks.push({name:'💬 '+l.text.slice(0,24),url:null,tts:true,text:l.text,expr:l.expr||'happy',amt:l.amt==null?.7:l.amt,gesture:l.gesture||'none',weight:l.rare?.2:l.greet?.12:1,greet:!!l.greet}); }
+function h(tag,props,...kids){ const el=Object.assign(document.createElement(tag),props||{}); kids.forEach(k=>el.append(k)); return el; }
+function renderList(openIdx){
+ const L=$('list'), was=L.querySelector('details'), keep=was&&was.open; L.innerHTML='';
+ const mk=(t,i)=>{
+  const box=h('div',{className:'tr'+(cur===t?' cur':'')+((t._open||i===openIdx)?' open':'')}), row=h('div',{className:'row'});
+  row.append(
+   h('button',{className:'small',textContent:'▶',onclick:()=>speak(i)}),
+   h('span',{className:'nm',textContent:t.name,title:t.name}),
+   h('button',{className:'small',textContent:'✎',onclick:()=>{ box.classList.toggle('open'); t._open=box.classList.contains('open'); }}),
+   h('button',{className:'small',textContent:'✕',onclick:()=>{ if(cur===t) stopSpeak(); tracks.splice(i,1); renderList(); }}));
+  const ed=h('div',{className:'ed'});
+  const ta=h('textarea',{value:t.text,oninput:()=>{t.text=ta.value; if(t.tts) t.name='💬 '+t.text.slice(0,24); if(cur===t) $('sub').textContent=t.text;}});
+  const sel=h('select'); ['neutral','happy','relaxed','surprised'].forEach(x=>sel.append(h('option',{value:x,textContent:x}))); sel.value=t.expr; sel.onchange=()=>t.expr=sel.value;
+  const rg=h('input',{type:'range',min:0,max:1,step:.05,value:t.amt,oninput:()=>t.amt=+rg.value});
+  const gs=h('select'); ['none','tilt','nod'].forEach(x=>gs.append(h('option',{value:x,textContent:x}))); gs.value=t.gesture; gs.onchange=()=>t.gesture=gs.value;
+  ed.append(h('label',{textContent:t.tts?'Line (spoken + subtitle)':'Subtitle'}),ta,h('label',{textContent:'Expression'}),sel,h('label',{textContent:'Intensity'}),rg,h('label',{textContent:'Gesture'}),gs);
+  box.append(row,ed); return box;
+ };
+ const mp=[],tx=[]; tracks.forEach((t,i)=>(t.tts?tx:mp).push(mk(t,i)));
+ if(!mp.length) L.append(h('div',{className:'hint',textContent:'No mp3 loaded yet.'}));
+ mp.forEach(x=>L.append(x));
+ if(tx.length){ const d=h('details',{open:!!keep||openIdx!==undefined}); d.append(h('summary',{textContent:'💬 Text lines ('+tx.length+')'})); tx.forEach(x=>d.append(x)); L.append(d); }
+}
+
+let activeBlobUrl=null;
+function speakTrackObj(t){
+ try{ initAudio(); if(ac.state==='suspended') ac.resume(); }catch(e){ console.error(e); }
+ cur=t; playing=true;
+ if(t.tts){ au.pause(); say(t); }
+ else {
+   au.src=t.url;
+   const p=au.play();
+   if(p&&p.catch) p.catch(err=>{ console.error(err); stopSpeak(); });
+ }
+ $('sub').textContent=t.text; $('sub').classList.add('on'); renderList();
+}
+
+function speak(i){
+ const t=tracks[i]; if(!t) return;
+ lastIdx=i;
+ speakTrackObj(t);
+}
+
+function say(t){
+ const ms=1200+t.text.length*65; let done=false;
+ ttsText=t.text; ttsStart=performance.now(); ttsBase=0;
+ const fin=()=>{ if(done||cur!==t) return; done=true; stopSpeak(); };
+ if($('ttsOn').checked&&window.speechSynthesis){
+  try{
+   speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t.text), vs=speechSynthesis.getVoices();
+   const v=vs.find(v=>/^en/i.test(v.lang)&&/female|zira|samantha|aria|jenny|uk english female/i.test(v.name))||vs.find(v=>/^en/i.test(v.lang));
+   if(v) u.voice=v; u.pitch=1.5; u.rate=1.05; u.onend=fin; u.onerror=fin;
+   u.onstart=()=>{ ttsStart=performance.now(); ttsBase=0; };
+   u.onboundary=e=>{ if(typeof e.charIndex==='number'){ ttsBase=e.charIndex; ttsStart=performance.now(); } }; speechSynthesis.speak(u); setTimeout(fin,ms+8000);
+  }catch(e){ setTimeout(fin,ms); }
+ }else setTimeout(fin,ms);
+}
+
+function stopSpeak(){
+ try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){}
+ au.pause();
+ if(activeBlobUrl){ URL.revokeObjectURL(activeBlobUrl); activeBlobUrl=null; }
+ playing=false; cur=null; speechEnd=performance.now(); if(followUp&&!busyChat){ followUp=false; awakeUntil=speechEnd+9000; } $('sub').classList.remove('on'); renderList(); schedule();
+}
+
+function speakRandom(){
+ if(!tracks.length) return;
+ const w=tracks.map((t,i)=>i===lastIdx&&tracks.length>1?0:(t.weight==null?1:t.weight)); let sum=w.reduce((a,b)=>a+b,0);
+ if(sum<=0){ w.fill(1); sum=w.length; }
+ let r=Math.random()*sum,i=0; for(;i<w.length;i++){ r-=w[i]; if(r<=0) break; }
+ speak(Math.min(i,w.length-1));
+}
+App.greet=()=>{
+ if(playing||!tracks.length) return;
+ let i=tracks.findIndex(t=>!t.tts&&/welcome|okaeri/i.test(t.name)); if(i<0) i=tracks.findIndex(t=>t.greet);
+ if(i>=0) speak(i);
+};
+function schedule(){
+ const a=Math.max(1,+$('tmin').value||10), b=Math.max(a,+$('tmax').value||30);
+ nextAt=performance.now()+(a+Math.random()*(b-a))*1000;
+}
+function band(a,b){ const bw=ac.sampleRate/an.fftSize; let s=0,n=0; for(let i=Math.floor(a/bw);i<=Math.floor(b/bw)&&i<fd.length;i++){s+=fd[i];n++;} return n?s/n/255:0; }
+App.readMouth=function(){
+ const now=performance.now();
+ const o={aa:0,ih:0,ou:0,ee:0,oh:0,vol:0};
+ // browser voice (no audio to analyse): follow the text, vowel by vowel
+ if(playing&&cur&&cur.tts){
+  const pos=Math.floor(ttsBase+(now-ttsStart)/1000*15), ch=(ttsText[pos]||' ').toLowerCase();
+  const wob=.8+.2*Math.sin(now*.02);
+  switch(ch){
+   case 'a': o.aa=.85*wob; break;
+   case 'e': o.ee=.7*wob; o.aa=.2; break;
+   case 'i': o.ih=.7*wob; break;
+   case 'o': o.oh=.85*wob; break;
+   case 'u': o.ou=.75*wob; break;
+   case 'y': o.ih=.3; break;
+   case 'w': o.ou=.45; break;
+   case 'f': case 'v': o.ih=.15; break;
+   case 'm': case 'b': case 'p': break;                       // lips closed
+   default: if(/[a-z0-9]/.test(ch)) o.aa=.1*wob;            // other consonants: slightly open; spaces and punctuation: closed
+  }
+  o.vol=Math.max(o.aa,o.ih,o.ou,o.ee,o.oh);
+  return o;
+ }
+ if(!playing||!an) return o;
+ // real audio: estimate the vowel from where the energy sits in the spectrum
+ an.getByteFrequencyData(fd);
+ const lo=band(150,500),mid=band(500,1400),hi=band(1400,4500);
+ let vol=clamp((lo*.5+mid*.8+hi*.4)*2.2); if(vol<.07) vol=0;
+ if(!vol) return o;
+ const L=band(200,500),M=band(500,1000),H1=band(1000,2000),H2=band(2000,3500);
+ const w={aa:M*1.5+H1*.3, oh:Math.min(L,M)*2, ou:Math.max(0,L*1.1-M*.5), ee:H2*2, ih:H1*1.2};
+ let sum=0; for(const k in w){ w[k]=Math.pow(Math.max(0,w[k]),1.6); sum+=w[k]; }
+ if(sum<1e-9){ o.aa=vol*.6; o.vol=vol; return o; }
+ for(const k in w) o[k]=Math.min(.95,vol*1.1*w[k]/sum);
+ o.vol=vol;
+ return o;
+};
+function status(){
+ $('s2').textContent=playing?'Currently playing: '+cur.name:'Currently playing: —';
+ let s;
+ if(!tracks.length&&!aiReady()) s='Add .mp3 files or an AI API key to begin';
+ else if(playing) s='Speaking…';
+ else if($('auto').checked&&tracks.length) s='Next line in '+Math.max(0,Math.ceil((nextAt-performance.now())/1000))+'s';
+ else s='Ready to chat';
+ $('s3').textContent=s;
+}
+
+/* ===== AI CHATBOT + ELEVENLABS + SELF-REWRITING MEMORY PRE-PROMPT ===== */
+const chatHistory=[];
+let busyChat=false;
+
+function appendChatMsg(role, text){
+  const log=$('chatLog');
+  log.classList.add('on');
+  log.append(h('div',{className:'msg '+(role==='user'?'u':'a'),textContent:text}));
+  log.scrollTop=log.scrollHeight;
+}
+
+$('toggleLog').onclick=()=>$('chatLog').classList.toggle('on');
+$('clearChat').onclick=()=>{ chatHistory.length=0; $('chatLog').innerHTML=''; $('chatLog').classList.remove('on'); };
+
+async function elRequest(apiKey,voiceId,modelId,text){
+  const url=`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}`;
+  const body=JSON.stringify({
+    text, model_id:modelId,
+    voice_settings:{stability:0.68, similarity_boost:0.82, style:0, use_speaker_boost:true}
+  });
+  let response;
+  for(let attempt=0;attempt<2;attempt++){
+    response=await fetch(url,{
+      method:'POST',
+      headers:{'xi-api-key':apiKey,'Content-Type':'application/json','Accept':'audio/mpeg'},
+      body
+    });
+    if(response.ok || ![429,500,502,503,504].includes(response.status) || attempt===1) break;
+    await new Promise(resolve=>setTimeout(resolve,650));
+  }
+  return response;
+}
+async function synthesizeElevenLabs(text){
+  const apiKey=$('elKey').value.trim();
+  const voiceId=$('elVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM';
+  const modelId=$('elModel').value||'eleven_flash_v2_5';
+  if(!apiKey) return null;
+
+  let res=await elRequest(apiKey,voiceId,modelId,text);
+  if(!res.ok){
+    const errTxt=await res.text();
+    // Free plans can't use "library" voices (like the old default Rachel) through the API.
+    // Find a voice the account is allowed to use, retry once, and remember it.
+    if(res.status===402||/paid_plan|library voice|upgrade|payment/i.test(errTxt)){
+      try{
+        const lv=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':apiKey}});
+        if(lv.ok){
+          const list=((await lv.json()).voices||[]).filter(v=>v.voice_id!==voiceId);
+          const ok=list.filter(v=>v.category!=='professional');
+          const order=['premade','generated','cloned'];
+          ok.sort((a,b)=>(order.indexOf(a.category)+1||9)-(order.indexOf(b.category)+1||9));
+          for(const v of ok.slice(0,4)){
+            const r2=await elRequest(apiKey,v.voice_id,modelId,text);
+            if(r2.ok){
+              $('elVoice').value=v.voice_id; saveSettingsToCookies(true);
+              return URL.createObjectURL(await r2.blob());
+            }
+          }
+        }
+      }catch(e){ console.error('ElevenLabs voice fallback failed',e); }
+    }
+    throw new Error('ElevenLabs '+res.status+': '+errTxt.slice(0,120));
+  }
+  return URL.createObjectURL(await res.blob());
+}
+
+async function rewriteMemoryPrePrompt(userText){
+
+  const currentPre=$('prePrompt').value;
+  if(!aiReady()) return;
+
+  $('memStatus').textContent='Updating memory…';
+  try{
+    const memPrompt=`You maintain a character's system prompt and user memory file.
+Below is the CURRENT PRE-PROMPT (which includes rules and a [MEMORIES ABOUT THE USER] section), followed by a new message from the user.
+
+Task:
+1. Check if the user's message reveals ANY personal fact, preference, name, hobby, feeling, relationship, goal, or detail about themselves.
+2. If NO new personal information is in the user's message, reply with exact text: NO_CHANGE
+3. If YES, rewrite the ENTIRE pre-prompt keeping all original rules intact, while integrating and updating the [MEMORIES ABOUT THE USER] section cleanly with the new memory (merging or updating existing bullets if needed). Return ONLY the updated pre-prompt text, nothing else.
+
+CURRENT PRE-PROMPT:
+"""
+${currentPre}
+"""
+
+NEW USER MESSAGE:
+"${userText}"`;
+
+    const out=await callLLM({messages:[{role:'user',content:memPrompt}],temperature:0.2,maxTokens:1500});
+    if(out && out!=='NO_CHANGE' && out.length>15){
+      const cleaned=out.replace(/^```[\w]*\n?/,'').replace(/\n?```$/,'').trim();
+      $('prePrompt').value=cleaned;
+      saveSettingsToCookies(true);
+      $('memStatus').textContent='Memory saved to cookie ✓';
+      setTimeout(()=>{$('memStatus').textContent='';},3000);
+    }else{
+      $('memStatus').textContent='';
+    }
+  }catch(e){
+    console.error('Memory update error:',e);
+    $('memStatus').textContent='';
+  }
+}
+
+async function sendChat(){
+  if(busyChat) return;
+  const input=$('chatIn');
+  const text=input.value.trim();
+  if(!text) return;
+
+  if(runCommand(text)){ input.value=''; appendChatMsg('user',text); return; }
+  if(/\b(play|start|let.s play|have a game of)\s+(some\s+)?chess\b|\bchess\s+(game|mode)\b/i.test(text)){
+    input.value=''; appendChatMsg('user',text);
+    openChess(); return;
+  }
+
+  if(!aiReady()){
+    appendChatMsg('ai','My chat AI is offline right now, but you can still play chess with me.');
+    $('chatIn').value='';
+    return;
+  }
+
+  input.value='';
+  busyChat=true;
+  $('chatSend').disabled=true;
+  appendChatMsg('user',text);
+
+  const memPromise=rewriteMemoryPrePrompt(text);
+
+  try{
+    const systemPrompt='You are Miko. Your name is Miko; if asked your name, answer Miko.\n'+($('prePrompt').value.trim()||DEFAULT_PREPROMPT);
+    const formatInstruction=`\n\nRespond ONLY with valid JSON in this exact format: {"reply":"your spoken response here","expr":"happy","gesture":"nod"} where expr is one of "neutral","happy","relaxed","surprised" and gesture is one of "none","nod","tilt".`;
+
+    chatHistory.push({role:'user',content:text});
+    if(chatHistory.length>16) chatHistory.splice(0,chatHistory.length-16);
+
+    let raw=await callLLM({system:systemPrompt+formatInstruction,messages:chatHistory,maxTokens:600});
+
+    let reply=raw, expr='happy', gesture='nod';
+    try{
+      const jsonMatch=raw.match(/\{[\s\S]*\}/);
+      if(jsonMatch){
+        const parsed=JSON.parse(jsonMatch[0]);
+        if(parsed.reply) reply=parsed.reply;
+        if(['neutral','happy','relaxed','surprised'].includes(parsed.expr)) expr=parsed.expr;
+        if(['none','nod','tilt'].includes(parsed.gesture)) gesture=parsed.gesture;
+      }
+    }catch(e){}
+
+    chatHistory.push({role:'assistant',content:reply});
+    appendChatMsg('ai',reply);
+
+    stopSpeak();
+    let audioUrl=null;
+    if($('elKey').value.trim()){
+      try{
+        $('sub').textContent='Generating voice…';
+        $('sub').classList.add('on');
+        audioUrl=await synthesizeElevenLabs(reply);
+      }catch(elErr){
+        console.error(elErr);
+        /* quietly fall back to the browser voice; details are in the console */
+      }
+    }
+
+    if(audioUrl){
+      activeBlobUrl=audioUrl;
+      speakTrackObj({name:'AI Reply (ElevenLabs)',url:audioUrl,tts:false,text:reply,expr,amt:0.85,gesture});
+    }else{
+      speakTrackObj({name:'AI Reply (TTS)',url:null,tts:true,text:reply,expr,amt:0.85,gesture});
+    }
+
+    await memPromise;
+  }catch(err){
+    console.error(err);
+    appendChatMsg('ai','Error: '+err.message);
+    $('sub').textContent='Error: '+err.message;
+    $('sub').classList.add('on');
+  }finally{
+    busyChat=false;
+    $('chatSend').disabled=false;
+    input.focus();
+  }
+}
+
+/* ---- Chess with Miko: AI when available, local fallback bot when not ---- */
+let chessLibPromise=null, chessGame=null, chessSelected=null, chessFlipped=false, chessBusy=false;
+const chessGlyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
+const files='abcdefgh', ranks='87654321';
+async function getChessLib(){
+ if(!chessLibPromise) chessLibPromise=import('https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm').then(m=>m.Chess?m:{Chess:m.default?.Chess||m.default});
+ const lib=await chessLibPromise; if(!lib?.Chess) throw new Error('Could not load chess rules library. Check your internet connection.'); return lib.Chess;
+}
+async function openChess(){
+ $('chessModal').classList.add('on'); $('chessNote').textContent=aiReady()?'AI opponent ready. If its API fails, Miko switches to her offline chess bot.':'Offline Miko bot ready — no AI API key needed.';
+ try{const Chess=await getChessLib(); if(!chessGame) chessGame=new Chess(); drawChess();}
+ catch(e){$('chessNote').textContent=e.message;}
+}
+function chessSquareAt(r,c){return chessFlipped?files[7-c]+ranks[7-r]:files[c]+ranks[r];}
+function drawChess(){
+ if(!chessGame)return;
+ const board=$('chessBoard'); board.innerHTML=''; const legal=chessSelected?chessGame.moves({square:chessSelected,verbose:true}):[];
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+  const sq=chessSquareAt(r,c), piece=chessGame.get(sq), b=document.createElement('button');
+  b.type='button';b.className='chSq '+(((r+c)%2===0)?'light':'dark');b.setAttribute('role','gridcell');b.setAttribute('aria-label',sq+(piece?' '+piece.color+' '+piece.type:''));
+  if(sq===chessSelected)b.classList.add('sel'); const mv=legal.find(x=>x.to===sq);if(mv)b.classList.add(piece?'capture':'target');
+  if(piece)b.textContent=chessGlyph[piece.color+piece.type];
+  b.addEventListener('click',()=>onChessSquare(sq));board.append(b);
+ }
+ let status=chessGame.isCheckmate()?'Checkmate — '+(chessGame.turn()==='w'?'Black':'White')+' wins':chessGame.isDraw()?'Draw':chessGame.isCheck()?(chessGame.turn()==='w'?'White':'Black')+' is in check':(chessGame.turn()==='w'?'Your move — you are White':"Miko's move — Black");
+ $('chessStatus').textContent=status;
+}
+async function onChessSquare(sq){
+ if(!chessGame||chessBusy||chessGame.isGameOver()||chessGame.turn()!=='w')return;
+ const piece=chessGame.get(sq);
+ if(chessSelected){
+  const legal=chessGame.moves({square:chessSelected,verbose:true});
+  const m=legal.find(x=>x.to===sq);
+  if(m){try{chessGame.move({from:chessSelected,to:sq,promotion:'q'});chessSelected=null;drawChess();if(!chessGame.isGameOver())await mikoChessMove();return;}catch(e){}}
+ }
+ chessSelected=piece&&piece.color==='w'?sq:null;drawChess();
+}
+
+// These are authored, reusable voice lines. They are synthesized with the configured
+// ElevenLabs voice ID and cached in IndexedDB so later games can play them without
+// another ElevenLabs request. If no cached clip/key is available, browser speech is used.
+const MIKO_CHESS_LINES={
+ opening:["Okay, I'm ready. Show me what you've got.","Let's see how you play. I'll try not to go easy on you.","A little chess break sounds perfect. Your move."],
+ capture:["Ooh, I saw that piece. Nice try.","I had to take that. It was too tempting.","That changes things. Your turn."],
+ check:["Careful, that's check. Can you get out of it?","I've got your king in sight. What's your plan?","A little pressure never hurts, right?"],
+ good:["That's a clever move. I need to think.","Hmm, interesting. You planned that one, didn't you?","You're making me work for this win."],
+ ordinary:["Your move was interesting. Let me think this through.","I have a plan. Let's see if it works.","Okay, my turn. I'm watching the whole board.","You can't distract me that easily. I think I've got a move.","I like this game. Every move changes the story."],
+ win:["Checkmate! That was a fun game.","I got you! Rematch?","And that's checkmate. You played well."],
+ loss:["You got me this time. Nicely played.","Oh! You checkmated me. I want a rematch.","That was a good game. You win this round."]
+};
+const chessClipDb=(function(){let dbp;return {open(){if(!dbp)dbp=new Promise((resolve,reject)=>{if(!('indexedDB'in window)){resolve(null);return;}const q=indexedDB.open('miko-voice-cache',1);q.onupgradeneeded=()=>q.result.createObjectStore('clips');q.onsuccess=()=>resolve(q.result);q.onerror=()=>resolve(null);});return dbp;},async get(k){const db=await this.open();if(!db)return null;return new Promise(r=>{const q=db.transaction('clips').objectStore('clips').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null);});},async put(k,v){const db=await this.open();if(!db)return;return new Promise(r=>{const q=db.transaction('clips','readwrite').objectStore('clips').put(v,k);q.onsuccess=()=>r();q.onerror=()=>r();});}};})();
+const chessLineKey=t=>($('elVoice').value.trim()||getCookie('vrm_el_voice')||'21m00Tcm4TlvDq8ikWAM')+'|'+t;
+async function speakChessLine(text){
+ stopSpeak();
+ const key=chessLineKey(text);let blob=await chessClipDb.get(key),url=null;
+ if(blob) url=URL.createObjectURL(blob);
+ else if($('elKey').value.trim()){
+  try{url=await synthesizeElevenLabs(text);const response=await fetch(url);blob=await response.blob();await chessClipDb.put(key,blob);}
+  catch(e){console.warn('ElevenLabs unavailable for this line; trying browser voice.',e);}
+ }
+ if(url){activeBlobUrl=url;speakTrackObj({name:'Miko prerecorded chess line',url,tts:false,text,expr:'happy',amt:.8,gesture:'nod'});}
+ else speakTrackObj({name:'Miko offline chess line',url:null,tts:true,text,expr:'happy',amt:.8,gesture:'nod'});
+}
+function pickChessLine(kind){const a=MIKO_CHESS_LINES[kind]||MIKO_CHESS_LINES.ordinary;return a[Math.floor(Math.random()*a.length)];}
+function localChessMove(){
+ const moves=chessGame.moves({verbose:true});if(!moves.length)return null;
+ const val={p:100,n:320,b:335,r:500,q:900,k:20000};
+ const center=sq=>{const f=sq.charCodeAt(0)-97,r=Number(sq[1])-1;return 7-(Math.abs(3.5-f)+Math.abs(3.5-r));};
+ let best=[],bestScore=-Infinity;
+ for(const m of moves){
+  let score=(m.captured?val[m.captured]*1.0:0)+(m.promotion?val[m.promotion]:0)+center(m.to)*3-center(m.from)*.7;
+  try{chessGame.move({from:m.from,to:m.to,promotion:m.promotion||'q'});if(chessGame.isCheckmate())score+=100000;else if(chessGame.isCheck())score+=45;if(chessGame.isDraw())score-=30;chessGame.undo();}catch(e){}
+  // Small randomness keeps the fallback conversational and less mechanical.
+  score+=Math.random()*13;
+  if(score>bestScore+0.001){bestScore=score;best=[m];}else if(Math.abs(score-bestScore)<0.001)best.push(m);
+ }
+ const chosen=best[Math.floor(Math.random()*best.length)]||moves[Math.floor(Math.random()*moves.length)];
+ return chessGame.move({from:chosen.from,to:chosen.to,promotion:chosen.promotion||'q'});
+}
+async function mikoChessMove(){
+ if(chessBusy||!chessGame||chessGame.isGameOver())return;
+ chessBusy=true;$('chessNote').textContent='Miko is thinking…';$('chessStatus').textContent='Miko is choosing a move…';
+ try{
+  let move=null, spoken='', usedOffline=!aiReady();
+  if(!usedOffline){
+   try{
+    const legal=chessGame.moves({verbose:true}).map(m=>m.from+m.to+(m.promotion||''));
+    const prompt='You are Miko, playing Black in a chess game against the user. Choose exactly one move from the legal UCI moves supplied. Return only JSON: {"move":"e7e5","say":"A short natural spoken comment"}. Never invent a move. Current FEN: '+chessGame.fen()+' Legal UCI moves: '+legal.join(', ')+'.';
+    const raw=await callLLM({system:'You are Miko. You must play chess by selecting a legal move from the provided list. Return valid JSON only.',messages:[{role:'user',content:prompt}],temperature:0.2,maxTokens:120});
+    const match=raw.match(/\{[\s\S]*\}/);if(!match)throw new Error('Unreadable AI move.');
+    const data=JSON.parse(match[0]),uci=String(data.move||'').toLowerCase().trim();
+    if(!legal.includes(uci))throw new Error('AI returned an illegal move.');
+    move=chessGame.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||'q'});
+    spoken=String(data.say||'').trim();
+   }catch(apiErr){console.warn('Chess AI unavailable; switching to local Miko bot:',apiErr);usedOffline=true;}
+  }
+  if(!move){move=localChessMove();if(!move)throw new Error('No legal move is available.');}
+  drawChess();
+  let kind=move.captured?'capture':chessGame.isCheck()?'check':(Math.random()<.28?'good':'ordinary');
+  if(chessGame.isGameOver())kind=chessGame.isCheckmate()?'win':'ordinary';
+  if(usedOffline)spoken=pickChessLine(kind);
+  else if(!spoken)spoken=pickChessLine(kind);
+  $('chessNote').textContent=(usedOffline?'Offline Miko: ':'Miko: ')+spoken;
+  await speakChessLine(spoken);
+  if(chessGame.isGameOver())$('chessNote').textContent=chessGame.isCheckmate()?'Checkmate!': 'The game is a draw.';
+ }catch(e){$('chessNote').textContent='Chess error: '+e.message;}
+ finally{chessBusy=false;drawChess();}
+}
+$('chessClose').onclick=()=>$('chessModal').classList.remove('on');
+$('chessNew').onclick=async()=>{try{const Chess=await getChessLib();chessGame=new Chess();chessSelected=null;drawChess();$('chessNote').textContent='New game started. You are White. '+(aiReady()?'AI opponent with offline backup.':'Offline Miko bot is ready.');await speakChessLine(pickChessLine('opening'));}catch(e){$('chessNote').textContent=e.message;}};
+$('chessFlip').onclick=()=>{chessFlipped=!chessFlipped;drawChess();};
+$('chessResign').onclick=()=>{$('chessNote').textContent='You resigned. Start a new game whenever you like.';chessGame=null;chessSelected=null;};
+
+/* ---- Browser PiP: shares the transparent WebGL canvas as a video surface ---- */
+let pipVideo=null,pipStream=null;
+async function startMikoPiP(){
+ const canvas=$('c');
+ if(!document.pictureInPictureEnabled||!canvas.captureStream){$('pipHint').textContent='This browser does not support canvas Picture-in-Picture. Try installing the page as a PWA or using a supported Chromium browser.';return;}
+ try{
+  if(!pipVideo){pipStream=canvas.captureStream(30);pipVideo=document.createElement('video');pipVideo.muted=true;pipVideo.playsInline=true;pipVideo.srcObject=pipStream;pipVideo.style.cssText='position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:-10px;top:-10px';document.body.appendChild(pipVideo);pipVideo.addEventListener('leavepictureinpicture',()=>document.body.classList.remove('pipActive'));}
+  await pipVideo.play();await pipVideo.requestPictureInPicture();document.body.classList.add('pipActive');
+ }catch(e){$('pipHint').textContent='Could not open PiP: '+e.message+' (your browser or Android version may not allow canvas PiP).';}
+}
+$('pipStart').onclick=startMikoPiP;
+if(pipVideo)pipVideo.addEventListener('leavepictureinpicture',()=>document.body.classList.remove('pipActive'));
+document.addEventListener('leavepictureinpicture',()=>document.body.classList.remove('pipActive'));
+
+/* ---- Voice / text commands ---- */
+const CMDS=[
+ {id:'come',  re:/\b(come (here|over|closer|to me|over here|on over)|get over here|over here)\b/, say:"Coming!"}
+];
+function runCommand(raw){
+ const txt=(raw||'').toLowerCase().replace(/[^a-z' ]+/g,' ').replace(/\s+/g,' ').trim();
+ if(!txt||txt.split(' ').length>7||!App.act) return false;
+ const c=CMDS.find(c=>c.re.test(txt));
+ if(!c) return false;
+ App.act(c.id);
+ speakTrackObj({name:'Command reply',url:null,tts:true,text:c.say,expr:'happy',amt:.8,gesture:'nod',weight:0});
+ return true;
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null, listening=false;
+function setMic(on){ listening=on; $('micBtn').classList.toggle('on',on); document.body.classList.toggle('call',on); $('micBtn').textContent=on?'📞 End call':'🎤'; }
+async function ensureMic(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return true;   // let speech recognition ask by itself
+ try{ const st=await navigator.mediaDevices.getUserMedia({audio:true}); st.getTracks().forEach(t=>t.stop()); return true; }
+ catch(e){
+  setMic(false);
+  $('sub').textContent=window.isSecureContext?'Microphone blocked. Allow mic access for this page (lock icon in the address bar), then tap 🎤.':'Chrome blocks the mic on this kind of page. Use the 🎤 key on your keyboard in the text box instead, or host the file over https.';
+  $('sub').classList.add('on'); setTimeout(()=>{ if(!playing) $('sub').classList.remove('on'); },9000);
+  return false;
+ }
+}
+async function startListen(){ if(listening) return; if(await ensureMic()) startListenNow(); }
+function startListenNow(){
+ if(!SR){ $('sub').textContent='Voice commands need a browser with speech recognition (Chrome / Edge / Safari).'; $('sub').classList.add('on'); setTimeout(()=>{ if(!playing) $('sub').classList.remove('on'); },3500); return; }
+ rec=new SR(); rec.continuous=true; rec.interimResults=false; rec.lang='en-US';
+ rec.onresult=e=>{
+  for(let i=e.resultIndex;i<e.results.length;i++){
+   if(!e.results[i].isFinal) continue;
+   const tx=e.results[i][0].transcript.trim();
+   if(!tx||playing||performance.now()-speechEnd<900||busyChat) continue;   // ignore her own voice while (and just after) she talks
+   const said=wakeFilter(tx);
+    if(said===null) continue;
+    appendChatMsg('user','🎤 '+said);
+    if(runCommand(said)) continue;
+    if(aiReady()){ $('chatIn').value=said; sendChat(); } else openSetup();
+  }
+ };
+ rec.onerror=e=>{
+  if(e.error==='not-allowed'||e.error==='service-not-allowed'){
+   setMic(false);
+   $('sub').textContent=window.isSecureContext?'Microphone blocked. Allow mic access for this page.':'Chrome blocks the mic on this kind of page. Use the 🎤 key on your keyboard in the text box instead, or host the file over https.'; $('sub').classList.add('on'); setTimeout(()=>{ if(!playing) $('sub').classList.remove('on'); },4000);
+  }
+ };
+ const r=rec;
+  const again=()=>{ if(!listening||r!==rec) return; try{ r.start(); }catch(err){ if(err.name!=='InvalidStateError') setTimeout(again,1500); } };
+  r.onend=()=>setTimeout(again,300);
+ try{ rec.start(); setMic(true); }catch(err){ setMic(false); }
+}
+let micTouched=false;
+$('micBtn').onclick=()=>{ micTouched=true; if(listening){ setMic(false); try{ rec.stop(); }catch(e){} } else startListen(); };
+
+/* ---- Wake word + background listening ---- */
+const WAKE=/\b(?:(?:hey|hi|hay|okay|ok)[\s,]+)?(?:miko|meeko|mikko|mico|meko)\b[\s,.!?:-]*/i;
+let awakeUntil=0, followUp=false, bgOn=getCookie('miko_bg')==='1', wakeLockRef=null, keepCtx=null;
+$('wakeOnly').checked=getCookie('miko_wake')!=='0';
+$('wakeOnly').onchange=()=>setCookie('miko_wake',$('wakeOnly').checked?'1':'0');
+function flash(msg){ $('sub').textContent=msg; $('sub').classList.add('on'); setTimeout(()=>{ if(!playing) $('sub').classList.remove('on'); },5000); }
+/* returns the words to act on, or null to ignore them */
+function wakeFilter(tx){
+  if(!$('wakeOnly').checked) return tx;
+  const m=tx.match(WAKE);
+  if(!m && performance.now()>awakeUntil) return null;
+  awakeUntil=0; followUp=true;
+  if(m && document.hidden && window.Notification && Notification.permission==='granted'){
+    try{ new Notification('Miko is listening',{body:tx,tag:'miko-wake'}); }catch(e){}
+  }
+  if(!m) return tx;
+  const rest=(tx.slice(0,m.index)+tx.slice(m.index+m[0].length)).replace(/^[\s,]+|[\s,]+$/g,'');
+  if(rest) return rest;
+  speakTrackObj({name:'Wake reply',url:null,tts:true,text:'Yes?',expr:'happy',amt:.7,gesture:'nod',weight:0});
+  return null;
+}
+async function holdAwake(){
+  if(!bgOn||document.hidden||!navigator.wakeLock) return;
+  try{ wakeLockRef=await navigator.wakeLock.request('screen'); }catch(e){}
+}
+/* near-silent tone: asks the browser not to suspend the page */
+function keepAlive(){
+  if(!bgOn) return;
+  try{
+    if(!keepCtx){ keepCtx=new (window.AudioContext||window.webkitAudioContext)(); const o=keepCtx.createOscillator(), g=keepCtx.createGain(); g.gain.value=.001; o.frequency.value=30; o.connect(g); g.connect(keepCtx.destination); o.start(); }
+    keepCtx.resume();
+  }catch(e){}
+}
+function showBgAsk(){ $('bgState').textContent=''; $('bgAsk').style.display='block'; }
+$('bgOpen').onclick=()=>{ closeSetup(); showBgAsk(); };
+$('bgNo').onclick=()=>{ bgOn=false; setCookie('miko_bg','0'); $('bgAsk').style.display='none'; if(wakeLockRef) wakeLockRef.release().catch(()=>{}); if(keepCtx){ keepCtx.close(); keepCtx=null; } };
+$('bgPip').onclick=startMikoPiP;
+$('bgYes').onclick=async()=>{
+  micTouched=true; bgOn=true; keepAlive();
+  let note='denied';
+  if(window.Notification){ try{ note=await Notification.requestPermission(); }catch(e){} }
+  if(!SR){ $('bgState').textContent='This browser has no speech recognition. Try Chrome or Edge.'; return; }
+  await startListen();
+  if(!listening){ $('bgState').textContent='Mic not allowed. Turn it on for this page, then tap Allow again.'; return; }
+  setCookie('miko_bg','1'); $('wakeOnly').checked=true; setCookie('miko_wake','1'); holdAwake();
+  $('bgState').textContent='Listening. Say “Hey Miko”.'+(note==='granted'?'':' Notifications are off.');
+  $('bgNo').textContent='Turn off';
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) return;
+  holdAwake(); keepAlive();
+  if(listening){ try{ rec.start(); }catch(e){} }
+});
+document.addEventListener('pointerdown',keepAlive);
+holdAwake();
+/* ask once, after the first-run setup is closed */
+if(!getCookie('miko_bg')){
+  const t=setInterval(()=>{ if(!$('setup').classList.contains('on')){ clearInterval(t); showBgAsk(); } },800);
+}
+
+function openSetup(){
+  $('sProv').value=$('orProv').value; W.setup.init($('orProv').value); $('sBase').value=$('orBase').value; $('sKey').value=$('orKey').value; $('sModel').value=$('orModel').value||PROV($('orProv').value).model;
+  $('sElKey').value=$('elKey').value; $('sElVoice').value=getCookie('vrm_el_voice')||$('elVoice').value||'21m00Tcm4TlvDq8ikWAM';
+  $('sOutfit').value=App.getModelName();
+  $('sWarn').style.display=storageWorks()?'none':'block';
+  $('setup').classList.add('on');
+}
+function closeSetup(){ $('setup').classList.remove('on'); setCookie('miko_setup','1'); }
+$('cfgBtn').onclick=openSetup;
+App.getModelName=()=>getCookie('miko_model')||'Miko.vrm';
+$('sOutfit').onchange=()=>{
+  const v=$('sOutfit').value;
+  setCookie('miko_model',v);
+  $('setup').classList.remove('on');
+  if(App.loadMiko) App.loadMiko(v);
+};
+const wireCopy=(btnId,inId)=>{ $(btnId).onclick=async()=>{
+  const k=$(inId).value.trim(), b=$(btnId);
+  if(!k){ b.textContent='No key yet'; setTimeout(()=>{b.textContent='📋 Copy key';},1500); return; }
+  let ok=false;
+  try{ await navigator.clipboard.writeText(k); ok=true; }catch(e){}
+  if(!ok){
+    try{ const t=$(inId), ty=t.type; t.type='text'; t.select(); t.setSelectionRange(0,99999); ok=document.execCommand('copy'); t.type=ty; t.blur(); }catch(e){}
+  }
+  b.textContent=ok?'Copied ✓':'Copy failed';
+  setTimeout(()=>{b.textContent='📋 Copy key';},1500);
+}; };
+wireCopy('sCopy','sKey'); wireCopy('sCopy2','sElKey');
+$('sSkip').onclick=closeSetup;
+$('sSave').onclick=()=>{
+  $('orProv').value=$('sProv').value; W.panel.init($('sProv').value);
+  $('orKey').value=$('sKey').value.trim();
+  $('orBase').value=$('sBase').value.trim();
+  $('orModel').value=$('sModel').value.trim()||PROV($('sProv').value).model;
+  $('elKey').value=$('sElKey').value.trim();
+  $('elVoice').value=$('sElVoice').value.trim()||'21m00Tcm4TlvDq8ikWAM';
+  setCookie('vrm_el_voice',$('elVoice').value);
+  try{localStorage.setItem('miko_el_voice',$('elVoice').value)}catch(e){}
+  saveSettingsToCookies(true);
+  closeSetup();
+  if(aiReady()&&!listening) startListen();      // this click counts as the gesture the mic needs
+};
+if(getCookie('miko_setup')!=='1'&&!aiReady()) openSetup();
+
+// ask for mic access as soon as the page opens (once a key is saved), and start listening
+if(aiReady()) startListen();
+// some browsers only allow the mic after a click: use the first click anywhere as the fallback
+document.addEventListener('click',e=>{
+  if(micTouched||listening||!aiReady()||e.target.closest('#micBtn,#setup,#cfgBtn,#bgAsk')) return;
+  startListen();
+},{once:false});
+
+$('chatSend').onclick=sendChat;
+$('chatIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sendChat(); } });
+
+// Export a contact card for Android/Google Contacts. A browser-only character has
+// no phone number, so this creates a contact shortcut, not an SMS-capable bot.
+$('contactBtn').onclick=()=>{
+  const vcard=[
+    'BEGIN:VCARD','VERSION:3.0','FN:Miko','N:Miko;;;;',
+    'NOTE:AI voice companion. Open the saved Miko web app to chat.',
+    'URL:'+location.href,'END:VCARD'
+  ].join('\\r\\n');
+  const blob=new Blob([vcard],{type:'text/vcard;charset=utf-8'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download='Miko.vcf'; document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+};
+
+/* ---- wire up existing buttons ---- */
+au.onended=stopSpeak; au.onerror=stopSpeak;
+$('mp3In').onchange=e=>{ for(const f of e.target.files) addTrack(f.name,URL.createObjectURL(f)); e.target.value=''; renderList(); schedule(); };
+$('vrmIn').onchange=e=>{
+ const f=e.target.files[0]; e.target.value='';
+ if(!f) return;
+ if(App.loadVRM) App.loadVRM(f); else App.setModelStatus('Model: 3D libraries not loaded (check internet, then reload)');
+};
+$('now').onclick=speakRandom;
+$('stop').onclick=stopSpeak;
+$('tmin').onchange=$('tmax').onchange=$('auto').onchange=schedule;
+
+$('ph').onclick=()=>{ const m=$('panel').classList.toggle('min'); $('chev').textContent=m?'▸':'▾'; };
+EMBED.forEach(e=>addTrack(e.name,e.url));
+$('addLine').onclick=()=>{ addText({text:'Type your line here…',expr:'happy',amt:.7}); renderList(tracks.length-1); };
+renderList(); schedule();
+setInterval(()=>{ if($('auto').checked&&tracks.length&&!playing&&!busyChat&&performance.now()>=nextAt) speakRandom(); status(); },250);
+})();
+</script>
+
+<script type="module">
+/* ===== 3D (module) ===== */
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+const App = window.App;
+let VRMLoaderPlugin, VRMUtils;
+for (const u of [
+  'https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.3.3/lib/three-vrm.module.min.js',
+  'https://esm.sh/@pixiv/three-vrm@3.3.3?external=three'
+]) {
+  try { ({ VRMLoaderPlugin, VRMUtils } = await import(u)); break; }
+  catch (e) { console.error('VRM lib failed', u, e); }
+}
+if (!VRMLoaderPlugin) {
+  App.setModelStatus('Model: VRM library failed to load (check internet, then reload)');
+  throw new Error('three-vrm unavailable');
+}
+App.ready = true;
+const $ = id => document.getElementById(id);
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+camera.position.set(0, 1.4, 2.2);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.0, 0);
+controls.enableRotate = false;
+controls.enableZoom = true;
+controls.enablePan = false;
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 0.65;
+controls.maxDistance = 4.5;
+controls.update();
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const dl = new THREE.DirectionalLight(0xffffff, 2.0);
+dl.position.set(1, 2, 2);
+scene.add(dl);
+const rim = new THREE.DirectionalLight(0xb08cff, 0.8);
+rim.position.set(-2, 1.5, -1.5);
+scene.add(rim);
+
+const grid = new THREE.GridHelper(8, 16, 0x7755cc, 0x3a2a66);
+grid.material.transparent = true;
+grid.material.opacity = 0.35;
+
+
+const sc = document.createElement('canvas');
+sc.width = sc.height = 64;
+{
+  const x = sc.getContext('2d');
+  const gr = x.createRadialGradient(32, 32, 2, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,.55)');
+  gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr;
+  x.fillRect(0, 0, 64, 64);
+}
+const shadow = new THREE.Mesh(
+  new THREE.CircleGeometry(0.42, 24),
+  new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
+);
+shadow.rotation.x = -Math.PI / 2;
+
+
+let vrm = null;
+let rotSign = 1, baseYaw = 0, yaw = 0, headY = 1.4;
+const pos = new THREE.Vector3(), target = new THREE.Vector3(), want = new THREE.Vector3(), fwd = new THREE.Vector3(), rgt = new THREE.Vector3();
+const bounds = { x: 1.2, z: 1.2 };
+let hasTarget = false, wanderWait = 1.5, phase = 0, speed = 0, gait = 0, groundY = 0, yawRate = 0;
+const moveDir = new THREE.Vector3(), tmpV = new THREE.Vector3();
+let act = null, actYaw = 0, actLift = 0, holdUntil = 0, faceCam = false;
+let blinkIn = 2, blinkPh = -1;
+let turnDiff = 0, prevSpeed = 0, accS = 0, headLead = 0;
+const emo = { happy: 0, relaxed: 0, surprised: 0 };
+const WALK = 1.05;
+
+/* ===== Walk-cycle helpers =====
+   The gait is a proper two-step cycle (phase 0..2PI = one full stride, left leg at `phase`,
+   right leg at `phase + PI`). Heel strike is at phase = PI/2, toe-off at 3PI/2.
+   All bone-axis signs are measured per model by calibrate() so VRM 0.x and 1.x both work. */
+const TAU = Math.PI * 2;
+const STEP = 0.72;     // step length as a fraction of leg length
+const HIP_AMP = 0.36;  // hip swing (rad) -> matches STEP so feet don't skate
+const REST_Z = 1.3;    // arm-down angle
+// Foot angle (toes-up positive) through the stride, s = 0 at heel strike. Smooth periodic cubic Hermite spline
+// (continuous velocity at every key, so no stop-start "ticking").
+const FOOT_KF = [[0,.2],[.12,0],[.35,0],[.5,-.45],[.62,-.2],[.78,.12],[.92,.2]];
+function footAbs(s) {
+  const n = FOOT_KF.length;
+  const key = i => { const m = ((i % n) + n) % n; return [FOOT_KF[m][0] + Math.floor(i / n), FOOT_KF[m][1]]; };
+  let i = 0;
+  for (let j = 0; j < n; j++) if (FOOT_KF[j][0] <= s) i = j;
+  const p0 = key(i - 1), p1 = key(i), p2 = key(i + 1), p3 = key(i + 2);
+  const m1 = (p2[1] - p0[1]) / (p2[0] - p0[0]), m2 = (p3[1] - p1[1]) / (p3[0] - p1[0]);
+  const h = p2[0] - p1[0], u = (s - p1[0]) / h, u2 = u * u, u3 = u2 * u;
+  return (2*u3 - 3*u2 + 1) * p1[1] + (u3 - 2*u2 + u) * h * m1 + (-2*u3 + 3*u2) * p2[1] + (u3 - u2) * h * m2;
+}
+// returns forward-positive hip angle, knee flexion, ankle (toes-up positive) and toe bend for one leg
+function legPose(phi, g) {
+  const hip = g * (0.05 + HIP_AMP * (Math.sin(phi) + 0.08 * Math.sin(2 * phi)));
+  let s = ((phi - Math.PI / 2) / TAU) % 1; if (s < 0) s += 1;
+  const swing = Math.pow(Math.max(0, Math.cos(phi + 0.35)), 1.2);          // knee folds to clear the ground
+  const lb = s < 0.3 ? Math.sin(Math.PI * s / 0.3) : 0;
+  const load = lb * lb;                                                      // small knee give after heel strike
+  const knee = 0.03 + g * (0.92 * swing + 0.2 * load);
+  const fa = g * footAbs(s);
+  const foot = fa - hip + knee;                                             // keep the sole level, roll heel->toe
+  const toe = -Math.min(0, fa) * 0.9;                                        // toes bend as the heel lifts
+  return { hip, knee, foot, toe };
+}
+// low-pass a bone rotation toward a target (removes frame-to-frame jitter)
+function sr(n, x, y, z, k) { if (!n) return; const r = n.rotation; r.x += (x - r.x) * k; r.y += (y - r.y) * k; r.z += (z - r.z) * k; }
+
+const G = {
+  ok: false, legFwd: 1, kneeBend: -1, ls: 1, fz: -1, legLen: 0.85, ankleRest: 0.08,
+  hipsRest: new THREE.Vector3(),
+  arm: { L: { zs: 1, fw: 1, ea: 'y', es: 1, wa: 'z', ws: 1 }, R: { zs: -1, fw: 1, ea: 'y', es: 1, wa: 'z', ws: 1 } }
+};
+let B = {};
+let FB = {};
+const FING = ['Index', 'Middle', 'Ring', 'Little'];
+const FJ = ['Proximal', 'Intermediate', 'Distal'];
+G.fin = false;
+G.fcs = { L: 1, R: 1 };
+G.thumb = { L: { ax: 'z', sg: 1 }, R: { ax: 'z', sg: 1 } };
+const BONES = ['hips','spine','chest','upperChest','neck','head',
+  'leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand',
+  'leftUpperLeg','rightUpperLeg','leftLowerLeg','rightLowerLeg','leftFoot','rightFoot','leftToes','rightToes'];
+
+// Measures, in world space, which rotation sign/axis moves each limb forward/back for THIS model.
+function calibrate(v) {
+  G.ok = false; B = {};
+  const hum = v.humanoid;
+  BONES.forEach(n => { B[n] = (hum && hum.getNormalizedBoneNode(n)) || null; });
+  Object.values(B).forEach(o => o && o.rotation.set(0, 0, 0));
+  const need = ['hips','leftUpperLeg','rightUpperLeg','leftLowerLeg','leftFoot','rightFoot',
+                'leftUpperArm','rightUpperArm','leftLowerArm','rightLowerArm','leftHand','rightHand'];
+  if (need.some(n => !B[n])) return;
+  try {
+    v.scene.position.set(0, 0, 0);
+    const upd = () => v.scene.updateMatrixWorld(true);
+    const W = o => o.getWorldPosition(new THREE.Vector3());
+    upd();
+
+    // facing direction from the hip line (left x up = forward)
+    const lat = W(B.leftUpperLeg).sub(W(B.rightUpperLeg)); lat.y = 0;
+    const F = new THREE.Vector3().crossVectors(lat, new THREE.Vector3(0, 1, 0)).normalize();
+    const pq = B.hips.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    G.fz = F.clone().applyQuaternion(pq).z >= 0 ? 1 : -1;
+    G.ls = B.leftUpperLeg.position.x >= 0 ? 1 : -1;
+
+    const dotF = (a, b) => W(a).sub(W(b)).dot(F);
+
+    // fingers: find the curl direction (toward the palm) for each hand while still in the rest pose
+    FB = {};
+    for (const side of ['left', 'right']) {
+      for (const f of FING) for (const j of FJ) FB[side + f + j] = hum.getNormalizedBoneNode(side + f + j) || null;
+      for (const j of ['Metacarpal', 'Proximal', 'Distal']) FB[side + 'Thumb' + j] = hum.getNormalizedBoneNode(side + 'Thumb' + j) || null;
+      Object.values(FB).forEach(o => o && o.rotation.set(0, 0, 0));
+    }
+    upd();
+    G.fin = false;
+    for (const side of ['L', 'R']) {
+      const nm = side === 'L' ? 'left' : 'right';
+      const ip = FB[nm + 'IndexProximal'], ii = FB[nm + 'IndexIntermediate'];
+      if (ip && ii) {
+        const y0 = W(ii).y;
+        ip.rotation.z = 0.5; upd();
+        G.fcs[side] = W(ii).y < y0 - 0.002 ? 1 : -1;
+        ip.rotation.z = 0; upd();
+        G.fin = true;
+      }
+      const tp = FB[nm + 'ThumbProximal'], td = FB[nm + 'ThumbDistal'];
+      if (tp && td && ip) {
+        const dist0 = W(td).distanceTo(W(ip));
+        let bestD = dist0;
+        for (const ax of ['x', 'y', 'z']) for (const sg of [1, -1]) {
+          tp.rotation[ax] = sg * 0.5; upd();
+          const d = W(td).distanceTo(W(ip));
+          tp.rotation[ax] = 0; upd();
+          if (d < bestD - 1e-4) { bestD = d; G.thumb[side] = { ax, sg }; }
+        }
+      }
+    }
+
+    // legs: which sign of rotation.x swings the foot forward / bends the knee backward
+    let d0 = dotF(B.leftFoot, B.leftUpperLeg);
+    B.leftUpperLeg.rotation.x = 0.3; upd();
+    G.legFwd = (dotF(B.leftFoot, B.leftUpperLeg) - d0) > 0 ? 1 : -1;
+    B.leftUpperLeg.rotation.x = 0; upd();
+    d0 = dotF(B.leftFoot, B.leftLowerLeg);
+    B.leftLowerLeg.rotation.x = 0.4; upd();
+    G.kneeBend = (dotF(B.leftFoot, B.leftLowerLeg) - d0) < 0 ? 1 : -1;
+    B.leftLowerLeg.rotation.x = 0; upd();
+
+    // arms: lower them, find swing direction, find an elbow axis that bends the hand forward
+    for (const side of ['L', 'R']) {
+      const nm = side === 'L' ? 'left' : 'right';
+      const up = B[nm + 'UpperArm'], lo = B[nm + 'LowerArm'], hd = B[nm + 'Hand'];
+      const S = G.arm[side];
+      up.rotation.set(0, 0, 0.8); upd();
+      S.zs = (W(lo).y - W(up).y) < 0 ? 1 : -1;
+      up.rotation.set(0, 0, S.zs * REST_Z); upd();
+      d0 = dotF(lo, up);
+      up.rotation.x = 0.3; upd();
+      S.fw = (dotF(lo, up) - d0) > 0 ? 1 : -1;
+      up.rotation.set(0, 0, S.zs * REST_Z); upd();
+      let best = 0;
+      for (const ax of ['y', 'z']) {
+        const e0 = dotF(hd, lo);
+        lo.rotation[ax] = 0.5; upd();
+        const dl = dotF(hd, lo) - e0;
+        lo.rotation[ax] = 0; upd();
+        if (Math.abs(dl) > Math.abs(best)) { best = dl; S.ea = ax; S.es = dl > 0 ? 1 : -1; }
+      }
+      // which forearm axis raises the hand (used for waving), measured in the T-pose
+      up.rotation.set(0, 0, 0); lo.rotation.set(0, 0, 0); upd();
+      let wb = 0;
+      for (const ax of ['y', 'z']) {
+        const y0 = W(hd).y;
+        lo.rotation[ax] = 0.6; upd();
+        const dy = W(hd).y - y0;
+        lo.rotation[ax] = 0; upd();
+        if (Math.abs(dy) > Math.abs(wb)) { wb = dy; S.wa = ax; S.ws = dy > 0 ? 1 : -1; }
+      }
+    }
+    upd();
+    const ank = Math.min(W(B.leftFoot).y, W(B.rightFoot).y);
+    G.ankleRest = ank;
+    G.legLen = Math.max(0.3, W(B.leftUpperLeg).y - ank);
+    G.hipsRest.copy(B.hips.position);
+    G.ok = true;
+  } catch (e) { console.error('walk calibration failed', e); }
+}
+
+function updateViewportBounds() {
+  const dist = Math.max(0.4, camera.position.distanceTo(controls.target));
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const halfH = dist * Math.tan(vFov * 0.5);
+  const halfW = halfH * camera.aspect;
+  const padX = 0.32;
+  const padZ = 0.35;
+  bounds.x = Math.max(0.15, halfW - padX);
+  bounds.z = Math.max(0.25, Math.min(2.0, halfH * 0.85 - padZ));
+  pos.x = Math.max(-bounds.x, Math.min(bounds.x, pos.x));
+  pos.z = Math.max(-bounds.z, Math.min(bounds.z, pos.z));
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  updateViewportBounds();
+}
+addEventListener('resize', resize);
+resize();
+
+function frameCam() {
+  const H = +$('camH').value || 1.4;
+  const dir = camera.position.clone().sub(controls.target);
+  const dist = Math.max(controls.minDistance, Math.min(controls.maxDistance, dir.length() || 2.2));
+  const ty = Math.max(0.5, headY * 0.72);
+  controls.target.set(0, ty, 0);
+  camera.position.set(0, H, dist);
+  camera.lookAt(controls.target);
+  controls.update();
+  updateViewportBounds();
+}
+$('camH').oninput = frameCam;
+$('recenter').onclick = () => {
+  pos.set(0, 0, 0);
+  hasTarget = false;
+  yaw = 0;
+  camera.position.set(0, +$('camH').value || 1.4, 2.2);
+  frameCam();
+};
+
+const loader = new GLTFLoader();
+loader.register(p => new VRMLoaderPlugin(p));
+
+/* ---- Optional Mixamo FBX idle animation retargeted onto the loaded VRM ---- */
+const fbxLoader = new FBXLoader();
+let boredRoot = null, boredMixer = null, boredAction = null, boredClipDuration = 0;
+let boredPairs = [], boredPlaying = false;
+const mixamoToVrm = {
+  Hips:'hips', Spine:'spine', Spine1:'chest', Spine2:'upperChest',
+  Neck:'neck', Head:'head',
+  LeftShoulder:'leftShoulder', RightShoulder:'rightShoulder',
+  LeftArm:'leftUpperArm', RightArm:'rightUpperArm',
+  LeftForeArm:'leftLowerArm', RightForeArm:'rightLowerArm',
+  LeftHand:'leftHand', RightHand:'rightHand',
+  LeftUpLeg:'leftUpperLeg', RightUpLeg:'rightUpperLeg',
+  LeftLeg:'leftLowerLeg', RightLeg:'rightLowerLeg',
+  LeftFoot:'leftFoot', RightFoot:'rightFoot',
+  LeftToeBase:'leftToes', RightToeBase:'rightToes'
+};
+for (const side of ['Left','Right']) {
+  const vrmSide = side === 'Left' ? 'left' : 'right';
+  for (const [finger, vrmFinger] of [['Thumb','Thumb'],['Index','Index'],['Middle','Middle'],['Ring','Ring'],['Pinky','Little']]) {
+    mixamoToVrm[side+'Hand'+finger+'1'] = vrmSide+vrmFinger+'Proximal';
+    mixamoToVrm[side+'Hand'+finger+'2'] = vrmSide+vrmFinger+'Intermediate';
+    mixamoToVrm[side+'Hand'+finger+'3'] = vrmSide+vrmFinger+'Distal';
+  }
+}
+function cleanMixamoName(name) {
+  return String(name||'').replace(/^.*[:|]/,'').replace(/^mixamorig/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+}
+function clearBoredAnimation() {
+  if (boredAction) { boredAction.stop(); boredAction = null; }
+  if (boredMixer) { boredMixer.stopAllAction(); boredMixer = null; }
+  if (boredRoot) { boredRoot.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); boredRoot = null; }
+  boredPairs = []; boredClipDuration = 0; boredPlaying = false;
+}
+async function boredDb() {
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('vrm-companion',1);
+    req.onupgradeneeded=()=>{
+      if(!req.result.objectStoreNames.contains('meta')) req.result.createObjectStore('meta',{keyPath:'key'});
+      if(!req.result.objectStoreNames.contains('blobs')) req.result.createObjectStore('blobs',{keyPath:'key'});
+    };
+    req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+  });
+}
+async function saveBoredFile(file) {
+  try {
+    const db=await boredDb(), tx=db.transaction('blobs','readwrite');
+    tx.objectStore('blobs').put({key:'__bored_animation__',blob:file});
+    await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error)});
+    db.close();
+  } catch(e) { console.warn('Could not persist bored.fbx',e); }
+}
+async function restoreBoredFile() {
+  try {
+    const db=await boredDb(), tx=db.transaction('blobs','readonly');
+    const item=await new Promise((resolve,reject)=>{const q=tx.objectStore('blobs').get('__bored_animation__');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
+    db.close();
+    if(item?.blob) await loadBoredFBX(new File([item.blob],'Bored.fbx',{type:'application/octet-stream'}));
+  } catch(e) { /* first visit: user can select the FBX in setup */ }
+}
+async function loadBoredFBX(file) {
+  try {
+    const root = fbxLoader.parse(await file.arrayBuffer(), '');
+    const clip = root.animations && root.animations[0];
+    if (!clip) throw new Error('No animation clip was found in this FBX.');
+    const sourceByName = new Map();
+    root.traverse(o=>{ if(o.isBone) sourceByName.set(cleanMixamoName(o.name),o); });
+    boredRoot = root;
+    boredMixer = new THREE.AnimationMixer(root);
+    boredClipDuration = Math.max(1, clip.duration || 4);
+    if (vrm) buildBoredRetarget(vrm);
+    App.setModelStatus('Bored animation loaded ✓ ('+boredClipDuration.toFixed(1)+'s)');
+    return true;
+  } catch(e) {
+    console.error('Could not load bored.fbx',e);
+    App.setModelStatus('Bored animation error: '+e.message);
+    return false;
+  }
+}
+function buildBoredRetarget(v) {
+  if (!boredRoot) return;
+  const sourceByName = new Map();
+  boredRoot.traverse(o=>{ if(o.isBone) sourceByName.set(cleanMixamoName(o.name),o); });
+  boredPairs = [];
+  for (const [mixName, vrmName] of Object.entries(mixamoToVrm)) {
+    const source = sourceByName.get(cleanMixamoName('mixamorig'+mixName));
+    const targetBone = v.humanoid && v.humanoid.getNormalizedBoneNode(vrmName);
+    if (!source || !targetBone) continue;
+    boredPairs.push({
+      source, target:targetBone,
+      sourceRest:source.quaternion.clone(),
+      targetRest:targetBone.quaternion.clone(),
+      desired:new THREE.Quaternion()
+    });
+  }
+  if (!boredPairs.length) console.warn('Bored FBX loaded, but no Mixamo bones matched the VRM.');
+}
+function startBoredAnimation() {
+  if (!boredMixer || !boredRoot || !vrm || !boredRoot.animations?.length) return false;
+  if (!boredPairs.length) buildBoredRetarget(vrm);
+  const clip=boredRoot.animations[0];
+  boredMixer.stopAllAction();
+  boredAction=boredMixer.clipAction(clip);
+  boredAction.reset(); boredAction.setLoop(THREE.LoopOnce,1); boredAction.clampWhenFinished=true;
+  boredAction.play(); boredPlaying=true;
+  return true;
+}
+function updateBoredAnimation(dt, weight=1) {
+  if (!boredPlaying || !boredMixer || !vrm) return;
+  boredMixer.update(dt);
+  for (const pair of boredPairs) {
+    const delta=pair.sourceRest.clone().invert().multiply(pair.source.quaternion);
+    pair.desired.copy(pair.targetRest).multiply(delta);
+    pair.target.quaternion.slerp(pair.desired,Math.min(1,weight));
+  }
+}
+$('boredIn').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0]; e.target.value='';
+  if(f && await loadBoredFBX(f)) await saveBoredFile(f);
+};
+restoreBoredFile();
+// If hosted beside Bored.fbx, fetch it automatically on first use. File:// pages
+// fall back to the one-time file picker above because browsers block local fetches.
+fetch('Bored.fbx').then(r=>{if(!r.ok) throw new Error('not hosted beside Bored.fbx');return r.arrayBuffer();})
+  .then(buf=>loadBoredFBX(new File([buf],'Bored.fbx',{type:'application/octet-stream'})))
+  .catch(()=>{});
+
+App.loadVRM = async function(file) {
+  App.setModelStatus('Model: loading…');
+  const url = URL.createObjectURL(file);
+  try {
+    const gltf = await loader.loadAsync(url);
+    const v = gltf.userData.vrm;
+    if (!v) throw new Error('not a VRM file');
+    if (vrm) {
+      scene.remove(vrm.scene);
+      if (VRMUtils && VRMUtils.deepDispose) VRMUtils.deepDispose(vrm.scene);
+    }
+    if (VRMUtils && VRMUtils.rotateVRM0) VRMUtils.rotateVRM0(v);
+    rotSign = (v.meta && v.meta.metaVersion === '0') ? -1 : 1;
+    baseYaw = v.scene.rotation.y;
+    yaw = 0;
+    v.scene.traverse(o => { o.frustumCulled = false; });
+    scene.add(v.scene);
+    vrm = v;
+    v.scene.updateMatrixWorld(true);
+    groundY = 0; gait = 0; speed = 0;
+    calibrate(v);
+    if (boredRoot) buildBoredRetarget(v);
+
+    const headNode = v.humanoid && v.humanoid.getNormalizedBoneNode('head');
+    if (headNode) {
+      const hp = new THREE.Vector3();
+      headNode.getWorldPosition(hp);
+      headY = hp.y || 1.4;
+    } else {
+      headY = 1.4;
+    }
+
+    pos.set(0, 0, 0);
+    hasTarget = false;
+    wanderWait = 1e9;
+    frameCam();
+    App.setModelStatus('Model loaded ✓ (VRM ' + ((v.meta && v.meta.metaVersion) || '?') + '.x)');
+  } catch (e) {
+    console.error(e);
+    App.setModelStatus('Model error: ' + e.message);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+};
+
+/* ---- Recent models (saved in IndexedDB so you don't re-import) ---- */
+const MAX_RECENT = 6;
+let dbCache = null, curKey = null;
+const getDB = () => dbCache || (dbCache = new Promise((res, rej) => {
+  if (!window.indexedDB) return rej(new Error('IndexedDB unavailable'));
+  const r = indexedDB.open('vrm-companion', 1);
+  r.onupgradeneeded = () => { r.result.createObjectStore('meta', { keyPath: 'key' }); r.result.createObjectStore('blobs', { keyPath: 'key' }); };
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+}));
+const reqP = rq => new Promise((res, rej) => { rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); });
+const txDone = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error); });
+async function recentList() {
+  const db = await getDB();
+  return (await reqP(db.transaction('meta').objectStore('meta').getAll())).sort((a, b) => b.time - a.time);
+}
+async function recentSave(file) {
+  const db = await getDB();
+  const key = file.name + '|' + file.size;
+  curKey = key;
+  const tx = db.transaction(['meta', 'blobs'], 'readwrite');
+  tx.objectStore('meta').put({ key, name: file.name, size: file.size, time: Date.now() });
+  tx.objectStore('blobs').put({ key, blob: file });
+  await txDone(tx);
+  const list = await recentList();
+  if (list.length > MAX_RECENT) {
+    const tx2 = db.transaction(['meta', 'blobs'], 'readwrite');
+    list.slice(MAX_RECENT).forEach(m => { tx2.objectStore('meta').delete(m.key); tx2.objectStore('blobs').delete(m.key); });
+    await txDone(tx2);
+  }
+}
+async function recentTouch(key) {
+  const db = await getDB();
+  curKey = key;
+  const tx = db.transaction('meta', 'readwrite');
+  const st = tx.objectStore('meta');
+  const rq = st.get(key);
+  rq.onsuccess = () => { const m = rq.result; if (m) { m.time = Date.now(); st.put(m); } };
+  await txDone(tx);
+}
+async function recentFile(key) {
+  const db = await getDB();
+  const [m, b] = await Promise.all([
+    reqP(db.transaction('meta').objectStore('meta').get(key)),
+    reqP(db.transaction('blobs').objectStore('blobs').get(key))
+  ]);
+  if (!m || !b) throw new Error('saved model not found');
+  const f = new File([b.blob], m.name, { type: 'model/gltf-binary' });
+  f._recent = key;
+  return f;
+}
+async function recentDelete(key) {
+  const db = await getDB();
+  const tx = db.transaction(['meta', 'blobs'], 'readwrite');
+  tx.objectStore('meta').delete(key); tx.objectStore('blobs').delete(key);
+  await txDone(tx);
+}
+async function renderRecent() {
+  const box = $('recentList');
+  if (!box) return;
+  let list = [];
+  try { list = await recentList(); }
+  catch (e) { box.innerHTML = '<div class="hint">Saving models isn\'t available in this browser.</div>'; return; }
+  box.innerHTML = '';
+  if (!list.length) { box.innerHTML = '<div class="hint">No saved models yet.</div>'; return; }
+  list.forEach(m => {
+    const row = document.createElement('div');
+    row.className = 'tr' + (m.key === curKey ? ' cur' : '');
+    const line = document.createElement('div');
+    line.className = 'row';
+    const go = document.createElement('button');
+    go.className = 'small'; go.textContent = '▶'; go.title = 'Load this model';
+    go.onclick = async () => { try { App.loadVRM(await recentFile(m.key)); } catch (e) { App.setModelStatus('Model error: ' + e.message); } };
+    const nm = document.createElement('span');
+    nm.className = 'nm'; nm.textContent = m.name + ' (' + (m.size / 1048576).toFixed(1) + ' MB)'; nm.title = m.name;
+    const del = document.createElement('button');
+    del.className = 'small'; del.textContent = '✕'; del.title = 'Remove from saved models';
+    del.onclick = async () => { try { await recentDelete(m.key); } catch (e) {} renderRecent(); };
+    line.append(go, nm, del); row.append(line); box.append(row);
+  });
+}
+App.recentStore = async function (file) {
+  try {
+    if (file._recent) await recentTouch(file._recent); else await recentSave(file);
+  } catch (e) { console.error('Could not save model', e); }
+  renderRecent();
+};
+/* ---- Auto-load Miko / Miko dress (works hosted and from file://) ----
+   1) try the .vrm next to this page (works when hosted)
+   2) else use the copy saved in this browser from the last time
+   3) else ask once for the file, then remember it so it loads by itself every time */
+(() => {
+  const load = async f => { await App.loadVRM(f); };
+  const askOnce = canon => {
+    const old = document.getElementById('modelPick'); if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'modelPick';
+    wrap.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:9';
+    const lab = document.createElement('label');
+    lab.className = 'btn';
+    lab.style.cssText = 'padding:16px 26px;font-size:18px;background:rgba(25,12,45,.85);border-color:rgba(255,150,220,.6);color:#fff';
+    lab.textContent = 'Select ' + canon + ' (one time only)';
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = '.vrm';
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      wrap.remove();
+      const named = new File([f], canon, { type: 'model/gltf-binary' });
+      await load(named);
+      try { await recentSave(named); } catch (e) { console.error('Could not remember ' + canon, e); }
+    };
+    lab.append(inp); wrap.append(lab); document.body.append(wrap);
+  };
+  App.loadMiko = async name => {
+    const canon = name === 'Miko dress.vrm' ? 'Miko dress.vrm' : 'Miko.vrm';
+    const alts = canon === 'Miko.vrm' ? ['Miko.vrm'] : ['Miko dress.vrm', 'Miko-dress.vrm', 'Miko_dress.vrm'];
+    const old = document.getElementById('modelPick'); if (old) old.remove();
+    for (const a of alts) {
+      try {
+        const res = await fetch(encodeURI(a));
+        if (res.ok) { await load(new File([await res.blob()], canon, { type: 'model/gltf-binary' })); return; }
+      } catch (e) { /* expected on file:// */ }
+    }
+    try {
+      const m = (await recentList()).find(x => x.name === canon);
+      if (m) { await load(await recentFile(m.key)); return; }
+    } catch (e) { console.error(e); }
+    askOnce(canon);
+  };
+  App.loadMiko(App.getModelName ? App.getModelName() : 'Miko.vrm');
+})();
+
+/* ---- Controls & Floor Click ---- */
+const keys = {};
+
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+function setTarget(x, z) {
+  updateViewportBounds();
+  target.set(
+    Math.max(-bounds.x, Math.min(bounds.x, x)),
+    0,
+    Math.max(-bounds.z, Math.min(bounds.z, z))
+  );
+  hasTarget = true;
+}
+
+const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3();
+let down = null;
+const cv = $('c');
+$('home').onclick = () => setTarget(0, 0);
+
+App.act = function (name) {
+  if (!vrm || name !== 'come') return;
+  act = null;
+  updateViewportBounds();
+  setTarget(0, bounds.z);
+  faceCam = true;
+  holdUntil = performance.now() + 25000;
+};
+
+function setExpr(exp, name, val) {
+  if (!exp) return;
+  try { exp.setValue(name, val); } catch (e) {}
+}
+
+let speakEnv = 0, thinkAmt = 0, listenAmt = 0, mouthL = 0;
+const mv = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+// micro expressions: tiny, brief face twitches like a real person has
+const MICRO_POOL = [['happy', 0.12, 1.4], ['happy', 0.08, 1.0], ['relaxed', 0.15, 1.8], ['surprised', 0.05, 0.5], ['bl', 0.18, 0.3], ['br', 0.18, 0.3], ['sad', 0.06, 1.4]];
+const mic = {}, microEvs = [];
+let microNext = 3, prevPlaying = false, prevListenOn = false;
+// talking performance: gesture sets, head wandering, emphasis nods
+const GESTURES = ['none'];                       // arms stay calm while she talks
+let gestName = 'beat', gestNext = 0, gestW = 0, talkTilt = 0, talkTiltG = 0, talkYaw = 0, talkYawG = 0, talkHeadNext = 0, nodE = 0, nodCool = 0, prevMouthHi = false;
+// NPC-style idle behaviours: every so often she does something on her own while nobody is talking
+const IDLE_DUR = { look: 5, wave: 3.4, sigh: 3.2, sway: 4.2, wring: 5, rub: 4.5, hair: 3.8, shift: 4.5, bored: 4.5, kiss: 2.8 };
+const IDLE_POOL = ['look', 'look', 'wave', 'sigh', 'sway'];
+const FIDGETS = ['wring', 'rub', 'hair', 'shift', 'sway', 'bored'];       // restless little movements once nobody has talked for a while
+const FIDGET_AFTER = 12;                                         // seconds of quiet before she starts fidgeting
+let quietT = 0;
+let idleAct = null, idleActName = 'look', idleNext = 5, idleT = 0, actW = 0;
+const gazeT = new THREE.Object3D(), gazeOff = new THREE.Vector3(), gazeCur = new THREE.Vector3();
+let gazeNext = 1;
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  controls.update();
+  updateViewportBounds();
+
+  const { cur, playing, listening, busy } = App.get ? App.get() : { cur: null, playing: false, listening: false, busy: false };
+  // smooth "mood" levels that the animation blends between
+  speakEnv  += ((playing ? 1 : 0) - speakEnv) * Math.min(1, dt * 5);
+  thinkAmt  += ((busy && !playing ? 1 : 0) - thinkAmt) * Math.min(1, dt * 3);
+  listenAmt += ((listening && !playing && !busy ? 1 : 0) - listenAmt) * Math.min(1, dt * 3);
+
+  // idle behaviour scheduler
+  if (playing || busy) quietT = 0; else quietT += dt;
+  const restless = quietT > FIDGET_AFTER;
+  const calm = !playing && !busy && (!listening || restless) && speed < 0.05 && !hasTarget;
+  if (idleAct) {
+    idleAct.t += dt;
+    if (!calm && idleAct.t < idleAct.dur - 0.6) idleAct.t = idleAct.dur - 0.6;   // someone needs her: ease out
+    if (idleAct.t >= idleAct.dur) idleAct = null;
+  } else if (calm) {
+    idleNext -= dt;
+    if (idleNext <= 0) {
+      const pool = restless && Math.random() < 0.8 ? FIDGETS : IDLE_POOL;
+      let nm = pool[(Math.random() * pool.length) | 0];
+      // A kiss is a rare little surprise, not part of her regular idle loop.
+      if (restless && Math.random() < 0.018) nm = 'kiss';
+      if (nm === idleActName) nm = pool[(Math.random() * pool.length) | 0];   // avoid doing the same thing twice in a row
+      if (nm === 'bored' && !startBoredAnimation()) nm = 'wring';
+      idleAct = { name: nm, t: 0, dur: nm === 'bored' ? Math.max(2, boredClipDuration) : IDLE_DUR[nm] }; idleActName = nm;
+      idleNext = restless ? 2 + Math.random() * 4 : 6 + Math.random() * 9;   // the longer it is quiet, the more often she fidgets
+    }
+  } else idleNext = Math.max(idleNext, 4);
+  if (idleAct) idleT = idleAct.t;
+  const wGoal = idleAct ? Math.max(0, Math.min(1, idleAct.t / 0.7, (idleAct.dur - idleAct.t) / 0.7)) : 0;
+  actW += (wGoal - actW) * Math.min(1, dt * 8);
+  const aw = actW, an = idleActName;
+  const deep = an === 'sigh' ? aw * Math.sin(Math.PI * Math.min(1, idleT / IDLE_DUR.sigh)) : 0;   // one big breath
+  const A = { fwdL: 0, fwdR: 0, zL: 0, zR: 0, flexL: 0, flexR: 0, back: deep * 0.05, headUp: 0, tilt: 0, shr: deep * 0.08, sway: 0 };
+  // talking performance
+  gestW += ((playing ? 1 : 0) - gestW) * Math.min(1, dt * 4);
+  if (playing) {
+    gestNext -= dt;
+    if (gestNext <= 0) {
+      gestName = GESTURES[(Math.random() * GESTURES.length) | 0];
+      gestNext = 2.2 + Math.random() * 2.4; gestW *= 0.35;           // dip, then blend into the next gesture
+    }
+    talkHeadNext -= dt;
+    if (talkHeadNext <= 0) {
+      talkHeadNext = 0.9 + Math.random() * 1.6;
+      talkTiltG = (Math.random() - 0.5) * 0.12; talkYawG = (Math.random() - 0.5) * 0.10;
+    }
+  } else { talkTiltG = 0; talkYawG = 0; }
+  talkTilt += (talkTiltG - talkTilt) * Math.min(1, dt * 3);
+  talkYaw += (talkYawG - talkYaw) * Math.min(1, dt * 3);
+  nodCool -= dt;
+  const mHi = mouthL > 0.5;                                          // emphasis nod each time her voice swells
+  if (mHi && !prevMouthHi && nodCool <= 0 && playing) { nodE = 1; nodCool = 0.45; }
+  prevMouthHi = mHi;
+  nodE *= Math.exp(-dt * 7);
+  const gw = gestW * (1 - Math.min(1, gait * 2)), tB = performance.now() * 0.0028 * 3.0, gb = 0.5 + 0.5 * Math.sin(tB);
+  const A0 = {};
+  if (gw > 0.01) {
+    if (gestName === 'explain') {                // both hands open in front, moving with the words
+      A0.fl = 0.45 * gw; A0.fr = 0.45 * gw; A0.zl = 0.4 * gw; A0.zr = 0.4 * gw;
+      A0.el = (0.8 + 0.25 * gb) * gw; A0.er = (0.8 + 0.25 * (1 - gb)) * gw;
+    } else if (gestName === 'point') {           // one hand out to make a point
+      A0.fr = (0.9 + 0.12 * gb) * gw; A0.zr = 0.5 * gw; A0.er = (0.5 + 0.2 * gb) * gw;
+      A0.fl = 0.12 * gw; A0.el = 0.3 * gw;
+    } else if (gestName === 'chest') {           // hand to chest: "me?", "I really mean it"
+      A0.fr = 0.5 * gw; A0.zr = 0.15 * gw; A0.er = (1.7 + 0.1 * gb) * gw;
+    } else if (gestName === 'excited') {         // both hands up and bouncy
+      A0.fl = 0.3 * gw; A0.fr = 0.3 * gw; A0.zl = 0.45 * gw; A0.zr = 0.45 * gw;
+      A0.el = (1.1 + 0.3 * gb) * gw; A0.er = (1.1 + 0.3 * (1 - gb)) * gw;
+    }
+  }
+  A.fwdL += A0.fl || 0; A.fwdR += A0.fr || 0; A.zL += A0.zl || 0; A.zR += A0.zr || 0; A.flexL += A0.el || 0; A.flexR += A0.er || 0;
+  if (an === 'wave') {                   // friendly wave with the right hand
+    A.fwdR = 0.7 * aw; A.zR = 0.7 * aw;
+    A.flexR = aw * (1.2 + 0.35 * Math.sin(idleT * 9)); A.tilt = 0.1 * aw;
+  } else if (an === 'sway') {                   // rock gently from foot to foot
+    A.sway = Math.sin(idleT * 1.6) * aw * 1.3; A.tilt = 0.04 * Math.sin(idleT * 1.6) * aw;
+  } else if (an === 'sigh') {
+    A.headUp = deep * 0.04;
+  } else if (an === 'wring') {                  // hands together in front, fiddling with her fingers
+    const o = Math.sin(idleT * 3.2);
+    A.fwdL = (0.5 + 0.07 * o) * aw; A.fwdR = (0.5 - 0.07 * o) * aw; A.zL = A.zR = 0.12 * aw;
+    A.flexL = (1.6 + 0.12 * o) * aw; A.flexR = (1.6 - 0.12 * o) * aw; A.headUp = -0.04 * aw;
+  } else if (an === 'rub') {                    // rubs her left arm, a little shy
+    const o = Math.sin(idleT * 3.6);
+    A.fwdR = (0.5 + 0.1 * o) * aw; A.zR = 0.15 * aw; A.flexR = (1.7 + 0.1 * o) * aw;
+    A.fwdL = 0.3 * aw; A.zL = 0.1 * aw; A.flexL = 1.1 * aw; A.tilt = 0.05 * aw; A.headUp = -0.05 * aw;
+  } else if (an === 'hair') {                   // tucks her hair behind her ear
+    const o = Math.sin(idleT * 4);
+    A.fwdR = 1.1 * aw; A.zR = 0.45 * aw; A.flexR = (2.0 + 0.1 * o) * aw; A.tilt = -0.07 * aw;
+  } else if (an === 'shift') {                  // restless weight shifting with little shoulder shrugs
+    const o = Math.sin(idleT * 2.2);
+    A.sway = o * aw * 1.6; A.tilt = 0.05 * o * aw; A.shr = (0.5 + 0.5 * o) * 0.07 * aw;
+  } else if (an === 'kiss') {                   // rare blown kiss: hand to lips, then a gentle outward release
+    const p = Math.max(0, Math.min(1, idleT / IDLE_DUR.kiss));
+    const release = p < 0.42 ? 0 : Math.sin(Math.PI * Math.min(1, (p - 0.42) / 0.58) * 0.5);
+    A.fwdR = (0.95 + 0.32 * release) * aw;
+    A.zR = (0.42 + 0.12 * release) * aw;
+    A.flexR = (1.95 - 0.55 * release) * aw;
+    A.tilt = -0.10 * aw; A.headUp = 0.025 * aw;
+  }
+
+  // Movement (WASD / Arrows / Click target / Wander)
+  want.set(0, 0, 0);
+  let tDist = Infinity;
+  if (!playing && !act) {
+    camera.getWorldDirection(fwd);
+    fwd.y = 0;
+    if (fwd.lengthSq() > 1e-6) fwd.normalize();
+    rgt.crossVectors(fwd, camera.up).normalize();
+
+    if (keys['KeyW'] || keys['ArrowUp']) want.add(fwd);
+    if (keys['KeyS'] || keys['ArrowDown']) want.sub(fwd);
+    if (keys['KeyD'] || keys['ArrowRight']) want.add(rgt);
+    if (keys['KeyA'] || keys['ArrowLeft']) want.sub(rgt);
+
+    if (want.lengthSq() > 0) {
+      want.normalize();
+      hasTarget = false;
+    } else if (hasTarget) {
+      target.x = Math.max(-bounds.x, Math.min(bounds.x, target.x));
+      target.z = Math.max(-bounds.z, Math.min(bounds.z, target.z));
+      want.subVectors(target, pos);
+      want.y = 0;
+      const dist = want.length();
+      tDist = dist;
+      if (dist < 0.06) {
+        hasTarget = false;
+        want.set(0, 0, 0);
+      } else {
+        want.normalize();
+      }
+    } else if (false && performance.now() > holdUntil) {
+      wanderWait -= dt;
+      if (wanderWait <= 0) {
+        wanderWait = 1.5 + Math.random() * 2.5;
+        setTarget((Math.random() * 2 - 1) * bounds.x, (Math.random() * 2 - 1) * bounds.z);
+      }
+    }
+  }
+
+  const moving = want.lengthSq() > 0 && !playing && !act;
+  let turnF = 1, yawT = 0;
+  if (!(want.lengthSq() > 0)) turnDiff = 0;
+  if (moving) {
+    moveDir.copy(want);
+    const desiredYaw = Math.atan2(want.x, want.z);
+    let diff = desiredYaw - yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const maxTurn = 7 * dt;                                  // rad/s cap: no snapping around
+    yaw += Math.max(-maxTurn, Math.min(maxTurn, diff * Math.min(1, dt * 8)));
+    yawT = diff * 10;
+    turnDiff = diff;
+    turnF = Math.max(0, 1 - Math.abs(diff) / 2.0);   // sharp turns: pivot first, then walk
+  }
+  yawRate += (yawT - yawRate) * Math.min(1, dt * 8);
+  if (moving) faceCam = false;
+  else if (faceCam && !hasTarget && !act && speed < 0.15) {   // arrived after a command: turn to face you
+    let d = -yaw;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    yaw += d * Math.min(1, dt * 5);
+  }
+  let targetSpeed = moving ? WALK * turnF : 0;
+  if (moving && hasTarget) targetSpeed = Math.min(targetSpeed, 0.3 + tDist * 2.2);   // ease in to the target
+  speed += (targetSpeed - speed) * Math.min(1, dt * 9);
+  if (targetSpeed === 0 && speed < 0.003) speed = 0;
+
+  if (speed > 0) {
+    const nextX = Math.max(-bounds.x, Math.min(bounds.x, pos.x + moveDir.x * speed * dt));
+    const nextZ = Math.max(-bounds.z, Math.min(bounds.z, pos.z + moveDir.z * speed * dt));
+    if (speed > 0.05 && hasTarget && Math.abs(nextX - pos.x) < 1e-4 && Math.abs(nextZ - pos.z) < 1e-4) hasTarget = false;
+    pos.x = nextX;
+    pos.z = nextZ;
+  }
+
+  // gait amplitude follows speed; phase advances with distance travelled so feet stay planted
+  // turning on the spot: take small pivot steps instead of sliding around
+  const pivoting = moving && speed < 0.35 && Math.abs(turnDiff) > 0.4;
+  const gaitGoal = Math.max(Math.min(1, speed / WALK), pivoting ? 0.32 : 0);
+  gait += (gaitGoal - gait) * Math.min(1, dt * 9);
+  // shorter steps (and slower cadence) at low speed so the feet stay put on the floor
+  const stepLen = STEP * (0.25 + 0.75 * Math.min(1, gait));
+  phase = (phase + (speed * dt / (2 * stepLen * G.legLen) + (pivoting ? dt * 0.9 : 0)) * TAU) % TAU;
+  accS += (((speed - prevSpeed) / Math.max(dt, 1e-3)) - accS) * Math.min(1, dt * 6);
+  prevSpeed = speed;
+
+  shadow.position.set(pos.x, 0.002, pos.z);
+
+  actYaw = 0; actLift = 0;
+  if (act) { act.t += dt; if (act.t >= act.dur) act = null; }
+
+  if (vrm) {
+    vrm.scene.rotation.y = baseYaw + yaw;
+
+    // Blinking
+    let blinkVal = 0;
+    if (blinkPh < 0) {
+      blinkIn -= dt;
+      if (blinkIn <= 0) { blinkPh = 0; blinkIn = 2.5 + Math.random() * 3.5; }
+    } else {
+      blinkPh += dt * 7;
+      if (blinkPh >= 1) { blinkPh = -1; if (Math.random() < 0.16) blinkIn = 0.12; }
+      else blinkVal = Math.sin(blinkPh * Math.PI);
+    }
+
+    // ---- micro expressions ----
+    mic.happy = mic.relaxed = mic.surprised = mic.sad = mic.bl = mic.br = 0;
+    microNext -= dt;
+    if (microNext <= 0 && microEvs.length < 6) {
+      if (playing) {                                   // eyebrow beats and little smiles while talking
+        microNext = 0.6 + Math.random() * 1.0;
+        microEvs.push(Math.random() < 0.65 ? { k: 'surprised', amp: 0.03 + Math.random() * 0.03, dur: 0.45, t: 0 } : { k: 'happy', amp: 0.08, dur: 0.8, t: 0 });
+      } else {
+        microNext = 2.5 + Math.random() * 4;
+        const P = MICRO_POOL[(Math.random() * MICRO_POOL.length) | 0];
+        microEvs.push({ k: P[0], amp: P[1], dur: P[2], t: 0 });
+      }
+    }
+    if (listening && !prevListenOn) microEvs.push({ k: 'surprised', amp: 0.07, dur: 0.55, t: 0 });   // perks up when you start talking
+    prevListenOn = listening;
+    if (playing !== prevPlaying) { if (blinkPh < 0) blinkPh = 0; prevPlaying = playing; }               // blink when she starts / stops talking
+    for (let i = microEvs.length - 1; i >= 0; i--) {
+      const e = microEvs[i]; e.t += dt;
+      const x = e.t / e.dur;
+      if (x >= 1) { microEvs.splice(i, 1); continue; }
+      mic[e.k] = Math.max(mic[e.k] || 0, e.amp * Math.pow(Math.sin(Math.PI * x), 2));
+    }
+
+    // Expressions & Lip-sync
+    const exp = vrm.expressionManager;
+    const activeExpr = playing && cur ? cur.expr : ((act || (an === 'wave' && aw > 0.05)) ? 'happy' : 'neutral');
+    const activeAmt = playing && cur ? Math.min(0.35, cur.amt ?? 0.7) : ((act || (an === 'wave' && aw > 0.05)) ? 0.8 : 0);
+    for (const k of ['happy', 'relaxed', 'surprised']) {
+      let goal = (activeExpr === k) ? activeAmt : 0;
+      if (k === 'happy' && playing) goal = Math.max(goal, 0.06 + 0.05 * mouthL);
+      if (k === 'happy' && !playing) goal = Math.max(goal, (0.07 + 0.04 * Math.sin(performance.now() * 0.0007)) + listenAmt * 0.1);
+      emo[k] += (goal - emo[k]) * Math.min(1, dt * 10);
+      setExpr(exp, k, Math.min(1, emo[k] + (mic[k] || 0)));
+    }
+    setExpr(exp, 'blink', blinkVal);
+    setExpr(exp, 'sad', Math.min(1, mic.sad + thinkAmt * 0.12));
+    setExpr(exp, 'blinkLeft', mic.bl);
+    setExpr(exp, 'blinkRight', mic.br);
+
+    const m = App.readMouth ? App.readMouth() : {};
+    for (const k of ['aa', 'ih', 'ou', 'ee', 'oh']) {              // snap open fast, relax a bit slower: reads as real speech
+      const goal = m[k] || 0;
+      mv[k] += (goal - mv[k]) * (1 - Math.exp(-dt * (goal > mv[k] ? 40 : 18)));
+      setExpr(exp, k, mv[k] * 0.72);
+    }
+    mouthL += (Math.max(mv.aa, mv.ih, mv.ou, mv.ee, mv.oh) - mouthL) * Math.min(1, dt * 12);
+
+    // eyes: look at you, with small natural glances (look away up/aside while she is thinking)
+    if (vrm.lookAt) {
+      gazeNext -= dt;
+      if (gazeNext <= 0) {
+        gazeNext = 0.7 + Math.random() * 2.3;
+        if (blinkPh < 0 && Math.random() < 0.35) blinkPh = 0;           // people often blink as they shift their gaze
+        const away = thinkAmt > 0.5;
+        gazeOff.set((Math.random() - 0.5) * (away ? 1.0 : (playing ? 0.1 : 0.22)), (Math.random() - 0.5) * 0.18 + (away ? 0.4 : 0), 0);
+      }
+      if (an === 'look' && aw > 0.02) { gazeNext = 0.2; gazeOff.set(Math.sin(idleT * 1.2) * 1.3 * aw, 0.06 * aw, 0); }
+      gazeCur.lerp(gazeOff, Math.min(1, dt * (an === 'look' && aw > 0.02 ? 5 : 10)));
+      gazeT.position.copy(camera.position).add(gazeCur);
+      vrm.lookAt.target = gazeT;
+    }
+
+    // ---- Procedural walk cycle (axes calibrated per model) ----
+    const t = performance.now() * 0.0028;
+    const g = gait;
+    const kL = 1 - Math.exp(-dt * 34), kT = 1 - Math.exp(-dt * 14);   // limb / torso smoothing
+    const sinP = Math.sin(phase), cosP = Math.cos(phase);
+    const nodS = -G.legFwd;                       // rotation sign that tips the head/torso forward
+    const lean = 0.055 * g + Math.max(-0.04, Math.min(0.07, accS * 0.022));   // lean in when starting, rock back when stopping
+    const br = Math.sin(performance.now() * 0.0017) * (1 - g * 0.5);     // slow breathing
+    const ws = Math.sin(t * 0.22) * (1 - g) + A.sway;      // slow idle weight shift from foot to foot
+    const bank = -G.ls * Math.max(-0.09, Math.min(0.09, yawRate * 0.025)) * g;   // lean into turns
+
+    const hips = B.hips, spine = B.spine, chest = B.upperChest || B.chest, head = B.head;
+    const hipsYaw = -G.ls * G.fz * 0.10 * sinP * g;
+    const hipsRoll = -G.ls * 0.045 * cosP * g - G.ls * 0.045 * ws;   // swing-side hip drops a little
+    const spineYaw = G.ls * G.fz * 0.07 * sinP * g;
+    const chestYaw = G.ls * G.fz * 0.05 * sinP * g;
+    const spineRoll = -hipsRoll * 0.7 + bank;
+
+    if (G.ok) {
+      if (hips) {
+        const hx = G.hipsRest.x + G.ls * G.legLen * (0.03 * -cosP * g + 0.025 * ws);   // weight shifts over the stance leg
+        hips.position.set(hips.position.x + (hx - hips.position.x) * kT, G.hipsRest.y, G.hipsRest.z);
+        sr(hips, nodS * 0.03 * g, hipsYaw, hipsRoll, kT);
+      }
+
+      const L = legPose(phase, g), R = legPose(phase + Math.PI, g);
+      const leg = (nm, P, relax) => {       // relax = unweighted leg softens its knee while standing
+        sr(B[nm + 'UpperLeg'], G.legFwd * (P.hip + relax * 0.5), 0, 0, kL);
+        sr(B[nm + 'LowerLeg'], G.kneeBend * (P.knee + relax), 0, 0, kL);
+        sr(B[nm + 'Foot'], G.legFwd * (P.foot + relax * 0.5), 0, 0, kL);
+        sr(B[nm + 'Toes'], G.legFwd * P.toe, 0, 0, kL);
+      };
+      leg('left', L, Math.max(0, -ws) * 0.07); leg('right', R, Math.max(0, ws) * 0.07);
+
+      // arms counter-swing against the opposite leg, elbows fold as the hand comes forward
+      const talk = 0;
+      const arm = (side, fwdAng, fwdLag) => {
+        const S = G.arm[side], nm = side === 'L' ? 'left' : 'right';
+        const up = B[nm + 'UpperArm'], lo = B[nm + 'LowerArm'];
+        if (!up) return;
+        const ph = side === 'L' ? 0 : 2.1;
+        const idle = Math.sin(t * 1.1 + ph * 0.6) * 0.04 * (1 - g);
+        const beat = Math.max(0, Math.sin(t * 1.7 + ph));                       // gesture beats while speaking
+        const gest = 0;
+        const lift = 0;
+        sr(up, S.fw * (fwdAng + idle + gest + (side === 'L' ? A.fwdL : A.fwdR)), 0, S.zs * (REST_Z - lift - (side === 'L' ? A.zL : A.zR) + g * 0.03 + Math.cos(t * 1.1) * 0.02 * (1 - g) + br * 0.012), kL);
+        if (lo) {
+          const flex = 0.22 + (side === 'L' ? A.flexL : A.flexR) + talk + g * (0.26 + 0.28 * (0.5 + 0.5 * fwdLag));
+          const tg = [0, 0, 0]; tg['xyz'.indexOf(S.ea)] = S.es * flex;
+          sr(lo, tg[0], tg[1], tg[2], kL);
+        }
+      };
+      arm('L', g * -0.4 * sinP, -Math.sin(phase - 0.5));
+      arm('R', g *  0.4 * sinP,  Math.sin(phase - 0.5));
+
+      for (const side of ['L', 'R']) {                       // shoulders rise a touch as she breathes in
+        const sh = vrm.humanoid && vrm.humanoid.getNormalizedBoneNode(side === 'L' ? 'leftShoulder' : 'rightShoulder');
+        if (sh) sr(sh, 0, 0, -G.arm[side].zs * (br * 0.02 + 0.01 * speakEnv * mouthL + A.shr), kT);
+      }
+      sr(spine, nodS * lean - nodS * A.back + br * 0.012 + nodS * listenAmt * 0.02 + nodS * speakEnv * mouthL * 0.025 + Math.sin(performance.now() * 0.0045) * 0.012 * speakEnv, spineYaw + talkYaw * 0.3 * gestW, spineRoll - talkTilt * 0.3 * gestW, kT);
+      if (chest && chest !== spine) sr(chest, br * 0.022 - nodS * A.back * 0.6, chestYaw - talkYaw * 0.2 * gestW, talkTilt * 0.2 * gestW, kT);
+    }
+
+    // Procedural finger performance layered over ALL of Miko's built-in motions:
+    // conversational micro-flexes, fidgets, expressive open palms, and a kiss release.
+    if (G.fin) {
+      const curl = [[0.30, 0.45, 0.28], [0.38, 0.55, 0.32], [0.45, 0.62, 0.35], [0.52, 0.68, 0.38]];
+      const kissP = an === 'kiss' ? Math.max(0, Math.min(1, idleT / IDLE_DUR.kiss)) : 0;
+      const kissOpen = an === 'kiss' ? Math.max(0, Math.min(1, (kissP - 0.34) / 0.34)) : 0;
+      for (const side of ['L', 'R']) {
+        const nm = side === 'L' ? 'left' : 'right', cs = G.fcs[side];
+        const handBusy = playing || listening || busy;
+        const idleWiggle = Math.sin(t * 2.1 + (side === 'L' ? 0 : 1.7));
+        const talkWiggle = handBusy ? Math.sin(t * 5.2 + (side === 'L' ? 0 : 1.1)) * 0.055 : 0;
+        const fidgetWiggle = (an === 'wring' || an === 'rub') ? Math.sin(idleT * 7 + (side === 'L' ? 0 : 1.4)) * 0.13 * aw : 0;
+        const isKissingHand = side === 'R' && an === 'kiss';
+        const squeeze = 1 + 0.12 * g + idleWiggle * 0.025 + talkWiggle + fidgetWiggle;
+        FING.forEach((f, fi) => FJ.forEach((j, ji) => {
+          const n = FB[nm + f + j];
+          if (!n) return;
+          const spread = fi * 0.035;
+          const base = curl[fi][ji] * squeeze;
+          // During the kiss she gathers her fingertips at her lips, then opens them as she blows.
+          const kissCurl = isKissingHand ? (0.38 - 0.72 * kissOpen) : 0;
+          const expressive = (handBusy ? Math.sin(t * 3.4 + fi * 0.8 + ji * 0.45) * 0.035 : 0);
+          n.rotation.set(0, 0, cs * (base + spread + kissCurl + expressive));
+        }));
+        const T = G.thumb[side];
+        for (const [j, amt] of [['Proximal', 0.22], ['Distal', 0.18]]) {
+          const n = FB[nm + 'Thumb' + j];
+          if (n) {
+            n.rotation.set(0, 0, 0);
+            n.rotation[T.ax] = T.sg * (amt + (isKissingHand ? 0.24 * (1 - kissOpen) : 0) + (handBusy ? Math.sin(t * 3.1 + (side === 'L' ? 0 : 1)) * 0.025 : 0));
+          }
+        }
+      }
+    }
+
+    headLead += ((moving ? Math.max(-0.45, Math.min(0.45, turnDiff * 0.4)) : 0) - headLead) * Math.min(1, dt * 6);
+    if (head) {
+      let headFollow = 0, headFollowP = 0;                 // head turns a little with the eyes (same convention as the eye bones)
+      if (vrm.lookAt && Number.isFinite(vrm.lookAt.yaw) && Number.isFinite(vrm.lookAt.pitch)) {
+        headFollow = vrm.lookAt.yaw * Math.PI / 180 * 0.45;
+        headFollowP = vrm.lookAt.pitch * Math.PI / 180 * 0.25;
+      }
+      const gMode = playing && cur ? cur.gesture : 'none';
+      const tiltZ = (gMode === 'tilt' ? Math.sin(t * 1.4) * 0.14 : Math.sin(t * 0.65) * 0.03) + listenAmt * 0.11 + thinkAmt * 0.07 + A.tilt + talkTilt * gestW;
+      const nodAmt = gMode === 'nod' ? Math.abs(Math.sin(t * 2.6)) * 0.14 : (playing ? Math.sin(t * 3.2) * 0.04 + mouthL * 0.06 : 0);
+      const stabX = -nodS * lean * 0.8 + nodS * Math.abs(cosP) * 0.012 * g;      // keep gaze level, tiny step nod
+      const stabY = -(hipsYaw + spineYaw + chestYaw) * 0.85;                    // counter the torso twist
+      sr(head, nodS * nodAmt + stabX - nodS * thinkAmt * 0.1 + nodS * listenAmt * 0.04 - nodS * A.headUp + headFollowP + nodS * nodE * 0.05, Math.sin(t * 0.8) * 0.08 + stabY + headLead + headFollow + talkYaw * gestW, tiltZ * rotSign - (spineRoll + hipsRoll) * 0.8, kT);
+    }
+
+    // plant the stance foot on the floor: lift/lower the body so the lowest ankle stays at its rest height
+    vrm.scene.position.set(pos.x, 0, pos.z);
+    vrm.scene.rotation.y = baseYaw + yaw + actYaw;
+    let groundGoal = 0;
+    if (G.ok) {
+      vrm.scene.updateMatrixWorld(true);
+      const ly = B.leftFoot.getWorldPosition(tmpV).y;
+      const ry = B.rightFoot.getWorldPosition(tmpV).y;
+      const lo = Math.min(ly, ry), kk = 60;          // smooth minimum: no snap when the lower foot changes
+      const softMin = lo - Math.log(Math.exp(-kk * (ly - lo)) + Math.exp(-kk * (ry - lo))) / kk + Math.LN2 / kk;
+      groundGoal = Math.max(-0.15, Math.min(0.15, G.ankleRest - softMin));
+    }
+    if (act && act.air) groundGoal = 0;
+    groundY += (groundGoal - groundY) * Math.min(1, dt * 24);
+    vrm.scene.position.y = groundY + actLift;
+    const sScale = 1 - Math.min(0.2, Math.abs(groundY) * 3);
+    shadow.scale.set(sScale, sScale, 1);
+
+    vrm.update(dt);
+    if (an === 'bored' && idleAct) updateBoredAnimation(dt, aw);
+    else if (boredPlaying) { boredPlaying = false; if (boredAction) boredAction.fadeOut(0.18); }
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
