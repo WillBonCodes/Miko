@@ -122,6 +122,170 @@ body.pipActive #chatBar,body.pipActive #chatLog,body.pipActive #sub,body.pipActi
   <input id="sElVoice" type="text" value="21m00Tcm4TlvDq8ikWAM">
   <div class="row"><button id="pipStart" type="button">⧉ Open Miko in Picture-in-Picture</button></div>
   <p id="pipHint" class="hint">PiP availability depends on your browser. Android web pages cannot create a transparent always-on-top character on the lock screen; native Android support is required for that.</p>
+  <div class="row" style="margin-top:12px"><button id="sSave">Save &amp; start talking 🎤</button><button id="sSkip">Skip</button></div>
+</div></div>
+
+<div id="panel">
+ <div id="ph"><span>✨ Voice Companion</span><span id="chev">▾</span></div>
+ <div id="pb">
+  <h4>AI Chatbot & Voice APIs <span id="cookieBadge" class="badge">Cookies Ready</span></h4>
+  <div class="row"><select id="orProv" style="width:100%" title="AI provider"></select></div>
+  <div class="row"><input id="orKey" type="password" placeholder="API key"></div>
+  <div class="row"><input id="orBase" type="text" placeholder="Base URL (e.g. http://localhost:11434/v1)" style="display:none"></div>
+  <div class="row"><input id="orModel" type="text" placeholder="Model name" value="openrouter/free"></div>
+  <div class="row">
+    <input id="elKey" type="password" placeholder="ElevenLabs API Key (optional, uses TTS fallback)">
+  </div>
+  <div class="row">
+    <input id="elVoice" type="text" placeholder="ElevenLabs Voice ID" value="21m00Tcm4TlvDq8ikWAM" style="flex:1">
+    <select id="elModel" style="width:125px" title="ElevenLabs Model">
+      <option value="eleven_flash_v2_5">Flash v2.5</option>
+      <option value="eleven_v4_turbo">Eleven v4 Turbo</option>
+      <option value="eleven_v4">Eleven v4</option>
+      <option value="eleven_multilingual_v2" selected>Multilingual v2 (recommended)</option>
+    </select>
+  </div>
+  <label style="display:block;font-size:11px;color:#bbb;margin-top:6px">Pre-Prompt / Rules & Auto-Updated Memories:</label>
+  <textarea id="prePrompt" rows="6" placeholder="System instructions & rules..."></textarea>
+  <div class="row">
+    <button id="saveCfg" class="small">💾 Save to Cookies</button>
+    <button id="clearChat" class="small">🧹 Clear Chat</button>
+    <span id="memStatus" class="hint"></span>
+  </div>
+  <p class="hint">Keys and pre-prompt are stored in cookies. Whenever you share details about yourself in chat, the AI automatically rewrites the memory section inside the pre-prompt above.</p>
+
+  <h4>Model & Void</h4>
+  <div class="row">
+   <label class="btn">Load .vrm<input id="vrmIn" type="file" accept=".vrm"></label>
+   <select id="voidSel" title="Void color">
+     <option value="white">⬜ White Void</option>
+     <option value="black">⬛ Black Void</option>
+   </select>
+  </div>
+  <div class="row">
+   <button id="recenter" class="small">🎯 Recenter</button>
+   <label>Cam height <input type="range" id="camH" min=".8" max="2" step=".05" value="1.4" style="width:110px"></label>
+  </div>
+
+  <h4>Recent models</h4>
+  <div id="recentList"><div class="hint">No saved models yet.</div></div>
+  <div class="row"><label><input type="checkbox" id="autoLoad" checked> Auto-load last model on start</label></div>
+  <p class="hint">Models you load are saved in this browser, so you don't have to import them again.</p>
+
+  <h4>Audio lines</h4>
+  <div class="row"><label class="btn">Add .mp3 files<input id="mp3In" type="file" accept="audio/mpeg,audio/*,.mp3" multiple></label></div>
+  <div class="row"><button id="addLine">＋ Add text line</button><label><input type="checkbox" id="ttsOn" checked> Voice text lines</label></div>
+  <div id="list"></div>
+  <p class="hint">✎ edit subtitle / expression for any line.</p>
+
+  <h4>Talk timer</h4>
+  <div class="row"><label><input type="checkbox" id="auto" checked> Auto-Talk</label></div>
+  <div class="row">Every <input id="tmin" type="number" min="1" value="10"> – <input id="tmax" type="number" min="1" value="30"> sec</div>
+  <div class="row"><button id="now">🎤 Speak Now</button><button id="stop">⏹ Stop</button></div>
+
+  <h4>Movement</h4>
+  <div class="row"><label><input type="checkbox" id="wander" checked> Wander around</label></div>
+  <div class="row"><button id="home">🏠 Back to center</button></div>
+  <p class="hint">Scroll to zoom. Tap/click the floor to make her walk there, or steer with WASD / arrow keys. She stops to talk.</p>
+  <p class="hint">🎤 Command (typed in chat or spoken with the mic button): <b>come here</b>. Works without an API key.</p>
+
+  <h4>Status</h4>
+  <div class="st" id="s1">Model: none loaded</div>
+  <div class="st" id="s2"></div>
+  <div class="st" id="s3"></div>
+ </div>
+</div>
+
+<div id="chessModal" aria-label="Chess with Miko">
+ <div id="chessCard">
+  <div id="chessTop"><strong>♟ Chess with Miko</strong><button id="chessClose" aria-label="Close chess">✕</button></div>
+  <div id="chessStatus">Your move — you are White</div>
+  <div id="chessBoard" role="grid" aria-label="Chess board"></div>
+  <div id="chessActions"><button id="chessNew">New game</button><button id="chessFlip">Flip board</button><button id="chessResign">Resign</button></div>
+  <div id="chessNote">Ask Miko to play chess any time to open this board.</div>
+ </div>
+</div>
+
+<script>
+/* ===== UI + AUDIO + AI CHAT + COOKIE MEMORY ===== */
+(function(){
+const App=window.App={};
+/* ===== CONFIG (edit here instead of a settings panel) ===== */
+const CONFIG={
+ provider:'',                               // openrouter | openai | anthropic | gemini | groq | mistral | deepseek | xai | together | ollama | custom (blank = detect from key)
+ apiKey:'',                                 // OpenAI sk-..., Anthropic sk-ant-..., Gemini AIza..., OpenRouter sk-or-..., etc.
+ model:'',                                  // blank = provider default
+ baseUrl:'',                                // only for ollama / custom OpenAI-compatible servers
+ openRouterKey:'',                          // (legacy, still works)
+ openRouterModel:'',
+ elevenLabsKey:'',                          // optional; leave empty to use the browser voice
+ elevenLabsVoiceId:'21m00Tcm4TlvDq8ikWAM',
+ elevenLabsModel:'eleven_multilingual_v2'
+};
+const PRESETS=[
+ {keys:['nani','doing','01','idle1'],text:"Hey, hey, what are you doing right now?",expr:'happy',amt:0.7,gesture:'tilt'},
+ {keys:['muri','overwork','02','idle2'],text:"Don't overwork yourself, okay? Because I'm worried about you.",expr:'relaxed',amt:0.8,gesture:'none'},
+ {keys:['okaeri','welcome','03'],text:"Welcome back! I was waiting for you!",expr:'happy',amt:1.0,gesture:'nod'}
+];
+const EMBED=[{"name": "idle1.mp3", "url": ""}, {"name": "idle2rare.mp3", "url": ""}, {"name": "Welcome.mp3", "url": ""}];
+const $=id=>document.getElementById(id), clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+let speechEnd=0, ttsStart=0, ttsBase=0, ttsText=''; const tracks=[]; let cur=null,playing=false,lastIdx=-1,nextAt=0,ac,an,fd;
+const au=new Audio();
+au.crossOrigin='anonymous';
+au.preload='auto';
+au.playsInline=true;
+au.volume=1;
+App.get=()=>({cur,playing,listening,busy:busyChat});
+App.setModelStatus=t=>{$('s1').textContent=t;};
+setTimeout(()=>{ if(!App.ready) App.setModelStatus('Model: 3D libraries not loaded (check internet, then reload)'); },10000);
+
+/* ---- Cookie helpers (with localStorage fallback) ---- */
+const memStore={};
+function setCookie(name, val, days=365){
+  memStore[name]=val;
+  try{
+    const exp=new Date(Date.now()+days*864e5).toUTCString();
+    document.cookie=`${name}=${encodeURIComponent(val)}; expires=${exp}; path=/; SameSite=Lax`;
+  }catch(e){}
+  try{ localStorage.setItem('ck_fb_'+name, val); }catch(e){}
+}
+function getCookie(name){
+  try{
+    const prefix=name+'=';
+    for(let p of (document.cookie||'').split(';')){
+      p=p.trim();
+      if(p.startsWith(prefix)) return decodeURIComponent(p.slice(prefix.length));
+    }
+  }catch(e){}
+  try{ const v=localStorage.getItem('ck_fb_'+name); if(v) return v; }catch(e){}
+  return memStore[name]||'';
+}
+function storageWorks(){
+  try{ localStorage.setItem('ck_t','1'); localStorage.removeItem('ck_t'); return true; }catch(e){}
+  try{ document.cookie='ck_t=1; path=/'; const ok=(document.cookie||'').includes('ck_t=1'); document.cookie='ck_t=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'; return ok; }catch(e){}
+  return false;
+}
+
+/* ---- AI providers (OpenAI-compatible unless api:'anthropic') ---- */
+const PROVIDERS=[
+ {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',model:'openrouter/free',ph:'sk-or-...'},
+ {id:'openai',name:'OpenAI',base:'https://api.openai.com/v1',model:'gpt-4o-mini',ph:'sk-proj-... or sk-...'},
+ {id:'anthropic',name:'Anthropic (Claude)',api:'anthropic',base:'https://api.anthropic.com/v1',model:'claude-haiku-5-5',ph:'sk-ant-...'},
+ {id:'gemini',name:'Google Gemini',base:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash',ph:'AIza...'},
+ {id:'groq',name:'Groq',base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',ph:'gsk_...'},
+ {id:'mistral',name:'Mistral',base:'https://api.mistral.ai/v1',model:'mistral-small-latest',ph:'Mistral API key'},
+ {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com/v1',model:'deepseek-chat',ph:'sk-...'},
+ {id:'xai',name:'xAI (Grok)',base:'https://api.x.ai/v1',model:'grok-3-mini',ph:'xai-...'},
+ {id:'together',name:'Together AI',base:'https://api.together.xyz/v1',model:'meta-llama/Llama-3.3-70B-Instruct-Turbo',ph:'Together API key'},
+ {id:'ollama',name:'Ollama / LM Studio (local, no key)',base:'http://localhost:11434/v1',model:'llama3.2',noKey:true,editBase:true,ph:'(no key needed)'},
+ {id:'custom',name:'Custom (OpenAI-compatible)',base:'',model:'',editBase:true,ph:'API key (if the server needs one)'}
+];
+const PROV=id=>PROVIDERS.find(p=>p.id===id)||PROVIDERS[0];
+function detectP="row" style="flex-wrap:nowrap"><input id="sElKey" type="password" placeholder="optional" autocomplete="off" style="margin:4px 0"><button id="sCopy2" class="small" type="button" title="Copy the key to the clipboard" style="white-space:nowrap">📋 Copy key</button></div>
+  <label>ElevenLabs voice ID (optional)</label>
+  <input id="sElVoice" type="text" value="21m00Tcm4TlvDq8ikWAM">
+  <div class="row"><button id="pipStart" type="button">⧉ Open Miko in Picture-in-Picture</button></div>
+  <p id="pipHint" class="hint">PiP availability depends on your browser. Android web pages cannot create a transparent always-on-top character on the lock screen; native Android support is required for that.</p>
   <div class="row"><label><input type="checkbox" id="wakeOnly" checked> Wake word: only answer after “Miko” or “Hey Miko”</label></div>
 <div class="row"><button id="bgOpen" type="button">🎧 Set up background listening</button></div>
 <div class="row" style="margin-top:12px"><button id="sSave">Save &amp; start talking 🎤</button><button id="sSkip">Skip</button></div>
